@@ -1,5 +1,14 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Setup
+
+1. Copy `.env.local.example` to `.env.local` and fill in:
+   - `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` — existing project.
+   - `ANTHROPIC_API_KEY` — Claude Haiku, used for extraction/question-generation/explanations.
+   - `MAPBOX_TOKEN` (server) / `NEXT_PUBLIC_MAPBOX_TOKEN` (client) — commute directions + results-page map.
+   - `GOOGLE_PLACES_API_KEY` — nearby amenities lookups.
+2. Apply `supabase/migrations/0001_comparisons.sql` in the Supabase SQL editor (or via `supabase db push` if the CLI is linked to the project). This adds the comparison-flow tables on top of the existing `listings`/`units` schema.
+
 ## Getting Started
 
 First, run the development server:
