@@ -62,7 +62,7 @@ create table if not exists user_profiles (
   commute_mode text, -- walk | bike | drive | transit
   household jsonb,
   has_pet boolean,
-  pet_details jsonb,
+  pet_details jsonb,      
   needs_parking boolean,
   monthly_budget numeric,
   movein_budget numeric,

@@ -192,5 +192,5 @@ export default function PropertyEditor({ property, onSave, onDelete }) {
 }
 
 function inputClass(missing) {
-  return `w-full border rounded px-2 py-1 mt-0.5 ${missing ? 'border-amber-400 bg-amber-50' : 'border-gray-300'}`;
+  return `w-full border rounded px-2 py-1 mt-0.5 ${missing ? 'border-amber-400 bg-amber-50 text-gray-900' : 'border-gray-300'}`;
 }

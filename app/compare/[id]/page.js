@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { notFound } from 'next/navigation';
-import { getSessionToken } from '@/lib/session';
+import { authorizeComparison } from '@/lib/authorizeComparison';
 
 const STATUS_CTA = {
   draft: { href: (id) => `/compare/${id}/chat`, label: 'Start the Conversation' },
@@ -12,14 +12,7 @@ const STATUS_CTA = {
 
 export default async function ComparisonOverviewPage({ params }) {
   const { id } = await params;
-  const sessionToken = await getSessionToken();
-
-  const { data: comparison } = await supabase
-    .from('comparisons')
-    .select('*')
-    .eq('id', id)
-    .eq('session_token', sessionToken ?? '')
-    .maybeSingle();
+  const comparison = await authorizeComparison(id);
 
   if (!comparison) notFound();
 

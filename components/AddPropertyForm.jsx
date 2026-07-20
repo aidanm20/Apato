@@ -16,6 +16,9 @@ export default function AddPropertyForm({ comparisonId, onAdded }) {
   // link tab state
   const [sourceUrl, setSourceUrl] = useState('');
   const [rawText, setRawText] = useState('');
+  const [linkPropertyId, setLinkPropertyId] = useState(null);
+  const [needsManualPaste, setNeedsManualPaste] = useState(false);
+  const [linkNotice, setLinkNotice] = useState('');
 
   // tracked tab state
   const [trackedListings, setTrackedListings] = useState([]);
@@ -34,29 +37,65 @@ export default function AddPropertyForm({ comparisonId, onAdded }) {
     }
   }, [tab, trackedListings.length]);
 
+  function resetLinkTab() {
+    setSourceUrl('');
+    setRawText('');
+    setLinkPropertyId(null);
+    setNeedsManualPaste(false);
+    setLinkNotice('');
+  }
+
   async function handleLinkSubmit() {
     setBusy(true);
     setError('');
     try {
-      const createRes = await fetch(`/api/comparisons/${comparisonId}/properties`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ source: 'link', sourceUrl }),
-      });
-      const created = await createRes.json();
-      if (!createRes.ok) throw new Error(created.error);
+      let propertyId = linkPropertyId;
+      if (!propertyId) {
+        const createRes = await fetch(`/api/comparisons/${comparisonId}/properties`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ source: 'link', sourceUrl }),
+        });
+        const created = await createRes.json();
+        if (!createRes.ok) throw new Error(created.error);
+        propertyId = created.property.id;
+        setLinkPropertyId(propertyId);
+      }
+
+      if (!needsManualPaste) {
+        // First attempt: try scraping directly (Zillow links only).
+        const scrapeRes = await fetch(`/api/comparisons/${comparisonId}/scrape`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ propertyId, sourceUrl }),
+        });
+        const scraped = await scrapeRes.json();
+        if (scrapeRes.ok && scraped.scraped) {
+          onAdded(scraped.property);
+          resetLinkTab();
+          return;
+        }
+        // Not scrapable (non-Zillow link, or the scrape failed) — fall back
+        // to asking for pasted text instead of leaving the user stuck.
+        setNeedsManualPaste(true);
+        setLinkNotice(
+          scraped.fallbackToManualPaste
+            ? "We couldn't read this automatically — paste the listing description below and we'll extract the details."
+            : scraped.error
+        );
+        return;
+      }
 
       const extractRes = await fetch(`/api/comparisons/${comparisonId}/extract`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ propertyId: created.property.id, sourceUrl, rawText }),
+        body: JSON.stringify({ propertyId, sourceUrl, rawText }),
       });
       const extracted = await extractRes.json();
       if (!extractRes.ok) throw new Error(extracted.error);
 
       onAdded(extracted.property);
-      setSourceUrl('');
-      setRawText('');
+      resetLinkTab();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -130,23 +169,37 @@ export default function AddPropertyForm({ comparisonId, onAdded }) {
         <div className="space-y-3">
           <input
             className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm"
-            placeholder="Listing URL (optional)"
+            placeholder="Zillow listing URL"
             value={sourceUrl}
+            disabled={!!linkPropertyId}
             onChange={(e) => setSourceUrl(e.target.value)}
           />
-          <textarea
-            className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm"
-            rows={5}
-            placeholder="Paste the listing description/details you copied from the page — we don't scrape pages directly, so this is how we read rent, sqft, pet policy, etc."
-            value={rawText}
-            onChange={(e) => setRawText(e.target.value)}
-          />
+          <p className="text-xs text-gray-500">
+            Zillow links are read automatically. Other sites aren&rsquo;t supported yet — paste the
+            description text if we can&rsquo;t read it.
+          </p>
+
+          {needsManualPaste && (
+            <>
+              {linkNotice && <p className="text-xs text-amber-600">{linkNotice}</p>}
+              <textarea
+                className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm"
+                rows={5}
+                placeholder="Paste the listing description/details you copied from the page."
+                value={rawText}
+                onChange={(e) => setRawText(e.target.value)}
+              />
+            </>
+          )}
+
           <button
             onClick={handleLinkSubmit}
-            disabled={busy || !rawText.trim()}
+            disabled={busy || !sourceUrl.trim() || (needsManualPaste && !rawText.trim())}
             className="bg-black text-white text-sm px-4 py-2 rounded-lg hover:bg-gray-800 disabled:opacity-50"
           >
-            {busy ? 'Reading listing...' : 'Add Property'}
+            {busy
+              ? needsManualPaste ? 'Reading listing...' : 'Scraping listing (can take up to a minute)...'
+              : 'Add Property'}
           </button>
         </div>
       )}

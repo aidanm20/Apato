@@ -12,12 +12,13 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+/*
+ * Dark mode is intentionally not auto-enabled: components throughout this app
+ * use explicit light-surface Tailwind colors (bg-amber-50, bg-gray-100, chart
+ * colors, etc.) without dark-mode variants, so auto-switching via
+ * prefers-color-scheme produced repeated low-contrast text-on-light-background
+ * bugs. Revisit as a deliberate design pass, not a blanket media query.
+ */
 
 body {
   background: var(--background);
