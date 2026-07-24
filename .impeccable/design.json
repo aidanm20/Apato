@@ -1,0 +1,123 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-07-24T00:00:00.000Z",
+  "title": "Design System: Reimagine Renting",
+  "extensions": {
+    "colorMeta": {
+      "primary": { "role": "primary", "displayName": "Confident Green", "canonical": "#15803d", "tonalRamp": ["#052E16", "#14532D", "#166534", "#15803D", "#16A34A", "#22C55E", "#86EFAC", "#DCFCE7"] },
+      "primary-hover": { "role": "primary", "displayName": "Confident Green, Deep", "canonical": "#166534", "tonalRamp": ["#052E16", "#14532D", "#166534", "#15803D", "#16A34A", "#22C55E", "#86EFAC", "#DCFCE7"] },
+      "primary-bg": { "role": "primary", "displayName": "Confident Green, Wash", "canonical": "#f0fdf4", "tonalRamp": ["#052E16", "#14532D", "#166534", "#15803D", "#16A34A", "#22C55E", "#86EFAC", "#DCFCE7"] },
+      "ink": { "role": "neutral", "displayName": "Near-Black Ink", "canonical": "#171717", "tonalRamp": ["#0A0A0A", "#171717", "#262626", "#404040", "#525252", "#737373", "#A3A3A3", "#D4D4D4"] },
+      "paper": { "role": "neutral", "displayName": "Paper White", "canonical": "#ffffff", "tonalRamp": ["#E5E5E5", "#EEEEEE", "#F5F5F5", "#FAFAFA", "#FCFCFC", "#FDFDFD", "#FEFEFE", "#FFFFFF"] },
+      "border-neutral": { "role": "neutral", "displayName": "Border Neutral", "canonical": "#d1d5db", "tonalRamp": ["#374151", "#4B5563", "#6B7280", "#9CA3AF", "#D1D5DB", "#E5E7EB", "#F3F4F6", "#F9FAFB"] },
+      "muted": { "role": "neutral", "displayName": "Muted Gray", "canonical": "#6b7280", "tonalRamp": ["#1F2937", "#374151", "#4B5563", "#6B7280", "#9CA3AF", "#D1D5DB", "#E5E7EB", "#F3F4F6"] },
+      "confidence-medium": { "role": "tertiary", "displayName": "Confidence Medium Amber", "canonical": "#b45309", "tonalRamp": ["#451A03", "#78350F", "#92400E", "#B45309", "#D97706", "#F59E0B", "#FCD34D", "#FEF3C7"] },
+      "confidence-low": { "role": "tertiary", "displayName": "Confidence Low Red", "canonical": "#b91c1c", "tonalRamp": ["#450A0A", "#7F1D1D", "#991B1B", "#B91C1C", "#DC2626", "#EF4444", "#FCA5A5", "#FEE2E2"] },
+      "chart-listed": { "role": "tertiary", "displayName": "Cost Source — Listed Blue", "canonical": "#2a78d6", "tonalRamp": ["#0C2C4E", "#123E6D", "#1A548F", "#2A78D6", "#4A93E8", "#7BB1EF", "#B3D4F7", "#E1EFFC"] },
+      "chart-included": { "role": "tertiary", "displayName": "Cost Source — Included Aqua", "canonical": "#1baf7a", "tonalRamp": ["#04331F", "#08492D", "#0F7A50", "#1BAF7A", "#2FCB93", "#5FDDAF", "#9CEBCD", "#DAF8EA"] },
+      "chart-estimated": { "role": "tertiary", "displayName": "Cost Source — Estimated Yellow", "canonical": "#eda100", "tonalRamp": ["#4A3300", "#6B4A00", "#946600", "#EDA100", "#FFB627", "#FFC85C", "#FFE0A3", "#FFF3D6"] },
+      "chart-based-on-needs": { "role": "tertiary", "displayName": "Cost Source — Based on Needs Violet", "canonical": "#4a3aa7", "tonalRamp": ["#1A1440", "#2B2270", "#3A2E8C", "#4A3AA7", "#5D4BC7", "#8574DA", "#B6ACE9", "#E3DEF7"] },
+      "chart-neutral-line": { "role": "neutral", "displayName": "Chart Neutral Line", "canonical": "#898781", "tonalRamp": ["#2E2D2A", "#454440", "#5C5A55", "#726F69", "#898781", "#A6A49F", "#C3C1BD", "#E1E0DD"] }
+    },
+    "typographyMeta": {
+      "body": { "displayName": "Body", "purpose": "Default UI text — form values, descriptions, chat messages." },
+      "label": { "displayName": "Label", "purpose": "Uppercase section eyebrows (\"Cost Reality\", \"Priority Fit\")." }
+    },
+    "shadows": [],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main call-to-action — confirm a step, submit a form, generate the comparison.",
+      "html": "<button class=\"ds-btn-primary\">Continue</button>",
+      "css": ".ds-btn-primary { background: #15803d; color: #ffffff; padding: 10px 16px; border-radius: 8px; font-weight: 500; font-size: 14px; border: none; transition: background 0.15s ease; } .ds-btn-primary:hover { background: #166534; } .ds-btn-primary:focus-visible { outline: 2px solid #15803d; outline-offset: 2px; } .ds-btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Lower-emphasis action — sample link, remove, cancel.",
+      "html": "<button class=\"ds-btn-secondary\">View a Sample Comparison</button>",
+      "css": ".ds-btn-secondary { background: #ffffff; color: #171717; padding: 10px 16px; border-radius: 8px; border: 1px solid #d1d5db; font-weight: 500; font-size: 14px; transition: background 0.15s ease; } .ds-btn-secondary:hover { background: #f9fafb; } .ds-btn-secondary:focus-visible { outline: 2px solid #15803d; outline-offset: 2px; }"
+    },
+    {
+      "name": "Selected Chip",
+      "kind": "chip",
+      "refersTo": "chip-selected",
+      "description": "Pill-shaped selectable token; green when selected/current, outlined when not.",
+      "html": "<button class=\"ds-chip ds-chip--selected\">Studio</button>",
+      "css": ".ds-chip { border-radius: 9999px; border: 1px solid #d1d5db; padding: 6px 12px; font-size: 13px; background: #ffffff; color: #171717; transition: background 0.15s ease, border-color 0.15s ease; } .ds-chip:hover { background: #f9fafb; } .ds-chip--selected { background: #15803d; color: #ffffff; border-color: #15803d; } .ds-chip:disabled { opacity: 0.5; cursor: not-allowed; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Container for a property, a comparison summary, or a results panel.",
+      "html": "<div class=\"ds-card\"><h3 class=\"ds-card__title\">123 Main St</h3><p class=\"ds-card__meta\">Studio · $2,400/mo</p></div>",
+      "css": ".ds-card { background: #ffffff; border: 1px solid #d1d5db; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 16px; } .ds-card__title { font-weight: 600; font-size: 18px; color: #171717; } .ds-card__meta { font-size: 14px; color: #6b7280; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Standard form field; shifts to the amber confidence-medium treatment when a value is missing rather than a generic error color.",
+      "html": "<label class=\"ds-field\">Address<input class=\"ds-input\" placeholder=\"123 Main St\" /></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 2px; font-size: 14px; color: #171717; } .ds-input { border: 1px solid #d1d5db; border-radius: 4px; padding: 4px 8px; font-size: 14px; color: #171717; background: #ffffff; } .ds-input:focus-visible { outline: 2px solid #15803d; outline-offset: 1px; } .ds-input--missing { border-color: #fbbf24; background: #fffbeb; }"
+    },
+    {
+      "name": "Match Ring",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "Fit/match score badge; always Confident Green regardless of score value (The No-Traffic-Light Rule) — quality distinctions live in the adjacent text label, not the ring color.",
+      "html": "<div class=\"ds-ring\"><span class=\"ds-ring__score\">87</span><span class=\"ds-ring__label\">Excellent match</span></div>",
+      "css": ".ds-ring { display: inline-flex; align-items: center; gap: 8px; } .ds-ring__score { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 9999px; border: 2px solid #15803d; color: #171717; font-weight: 700; font-size: 15px; } .ds-ring__label { font-size: 13px; color: #6b7280; }"
+    },
+    {
+      "name": "Warning Badge",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "Functional (never decorative, never green) tag communicating a genuine data-quality warning.",
+      "html": "<span class=\"ds-badge ds-badge--medium\">Needs confirmation</span>",
+      "css": ".ds-badge { display: inline-flex; align-items: center; border-radius: 9999px; padding: 2px 10px; font-size: 12px; font-weight: 500; } .ds-badge--medium { color: #b45309; background: #fffbeb; } .ds-badge--low { color: #b91c1c; background: #fef2f2; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Trusted Second Opinion",
+    "overview": "Reimagine Renting is the calm, plain-spoken friend a renter consults after they've already done the hard part — finding two or three real apartments. The interface never competes with the decision itself: no marketing gloss, no urgency tricks, no dark patterns nudging toward a listing. It reads like a well-kept notebook that happens to be very good at math and very honest about what it doesn't know yet.\n\nThe system is currently monochrome-structural — near-black ink on white paper, thin gray borders, no shadows — inherited from an unstyled MVP scaffold rather than a deliberate flat-design commitment. This pass introduces the system's first real brand decision: a confident green accent, matching the product's house-icon logo mark, that replaces black as the signature color for primary actions, current/selected states, and every \"this is good / this is the answer\" moment — cost confidence, priority-fit rings, confirmed states — while black/white/gray remain the structural neutral base for text, borders, and surfaces. Brand and \"positive\" are deliberately the same color here: a fit score or a confirmed field should feel reassuring, not clinical. Amber and red stay reserved for genuine warnings and never blend with the brand/positive role.\n\nElevation is not yet a settled invariant. The incumbent flat/bordered look was default, not designed — this system stays open to a future pass that adds subtle depth (e.g. a soft lift on hover/focus) to make interactive elements feel more tactile, without abandoning the calm, low-noise baseline.\n\nReference mockups exist showing a fuller product (photo-rich comparison cards, a named AI assistant, a broader Dashboard/Shortlist/Research navigation) beyond the current MVP's single compare flow. Their layout ideas — uniform-green match rings instead of red/amber/green score coding, a persistent help affordance, photography in comparison cards — are worth carrying forward deliberately, surface by surface, not adopted wholesale.",
+    "keyCharacteristics": [
+      "Monochrome structure (ink/paper/border-neutral) carries almost all of the UI; color is spent deliberately, never decoratively.",
+      "One brand accent (green) marks every primary action, current/selected state, and positive/confirmed outcome — nothing else competes for that role.",
+      "Match and fit scores stay a single reassuring green regardless of score value; nuance lives in the text label, not red-amber-green traffic-lighting.",
+      "Genuine warnings (missing data, low confidence) stay amber/red and are never confused with the brand/positive green.",
+      "Radius scales with surface size: sharper for inputs, rounder for cards, fully round for pills — never ornamental.",
+      "No shadows at rest; if depth is added, it appears only as a response to interaction, not as ambient decoration."
+    ],
+    "rules": [
+      { "name": "The One Accent Rule", "body": "Confident Green is the only color that means \"act here,\" \"you are here,\" or \"this is good.\" It never appears as a background fill for merely informational content, and no other hue is ever used for a CTA, a selected/current state, or a positive outcome.", "section": "colors" },
+      { "name": "The No-Traffic-Light Rule", "body": "A fit or match score is never color-coded red/amber/green by value — every score ring and match badge stays the single Confident Green, with the distinction (\"Fair match\" vs. \"Excellent match\") carried entirely in text. A renter comparing homes they already chose should never feel their own shortlist is being graded red.", "section": "colors" },
+      { "name": "The Function-Not-Fashion Rule", "body": "Confidence-warning and cost-source colors exist to encode meaning (data quality, cost origin), not to decorate. They keep their exact hues everywhere they appear so a renter can learn the code once and reuse it across the whole comparison, and they never borrow the brand/positive green.", "section": "colors" },
+      { "name": "The Radius-Signals-Role Rule", "body": "A surface's corner radius alone tells you what kind of element it is: sharp for input, medium for action, round for container, full for status/selection token. Never mix radii within the same role.", "section": "typography" }
+    ],
+    "dos": [
+      "Do use Confident Green (#15803d) for every primary button, current-step badge, selected chip, and positive/confirmed state — it is the only element allowed to signal \"this is the next action\" or \"this is good.\"",
+      "Do keep every match/fit score ring the same green regardless of value; carry quality distinctions in text, not color.",
+      "Do keep confidence-warning and cost-source colors exactly as specified everywhere they appear; they're a legend the renter learns once.",
+      "Do scale radius by role: 4px inputs, 8px buttons, 12px cards, full pills.",
+      "Do use the amber confidence-medium treatment (not a generic red error state) for \"we couldn't find this field\" — it's a data gap, not a user mistake."
+    ],
+    "donts": [
+      "Don't use pure black (#000000/#171717) as an accent or CTA color going forward — it's reserved for ink (text) only. Confident Green is the sole accent.",
+      "Don't color-code a fit/match score red-amber-green by value — every score stays Confident Green; this product doesn't grade a renter's own shortlist.",
+      "Don't add shadows or elevation at rest. If a future pass adds depth, it appears only on hover/focus, never ambiently.",
+      "Don't repurpose the confidence-warning or cost-source colors for anything decorative or brand-related — they must stay legible as data, not style.",
+      "Don't expand navigation to Dashboard/Shortlist/Research or add photo-rich cards on the strength of reference mockups alone — those are UX pattern ideas for future surfaces, not an approved scope change.",
+      "Don't ship new UI assuming Geist is the live body font — globals.css currently hard-sets Arial, Helvetica, sans-serif on body, overriding the loaded next/font Geist variables. Treat this as an open inconsistency to resolve deliberately, not a font to build against silently."
+    ]
+  }
+}

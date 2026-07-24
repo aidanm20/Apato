@@ -11,42 +11,35 @@ const STATUS_OPTIONS = [
   { value: 'not_sure', label: 'Not Sure' },
 ];
 
-export default function DecisionStatus({ comparisonId, properties, decisionStatusByPropertyId, onChanged }) {
-  const [busy, setBusy] = useState(null);
+// Single-property decision-status control, kept in a PropertyCard's header
+// (always visible) rather than a separate page-level section, so the one
+// action this whole page builds toward is never buried below a scroll.
+export default function DecisionStatus({ comparisonId, property, status, onChanged }) {
+  const [busy, setBusy] = useState(false);
 
-  async function handleChange(propertyId, status) {
-    setBusy(propertyId);
+  async function handleChange(nextStatus) {
+    setBusy(true);
     const res = await fetch(`/api/comparisons/${comparisonId}/decision-status`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ propertyId, status }),
+      body: JSON.stringify({ propertyId: property.id, status: nextStatus }),
     });
-    setBusy(null);
+    setBusy(false);
     if (res.ok) onChanged?.();
   }
 
   return (
-    <section>
-      <h2 className="text-lg font-semibold mb-1">Your Decision Status</h2>
-      <p className="text-sm text-gray-500 mb-3">Label each property to keep track of where things stand.</p>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {properties.map((property) => (
-          <div key={property.id} className="flex items-center justify-between border rounded-lg px-3 py-2">
-            <span className="text-sm truncate">{property.address?.split(',')[0] ?? 'Property'}</span>
-            <select
-              className="text-sm border border-gray-300 rounded px-2 py-1"
-              value={decisionStatusByPropertyId?.[property.id] ?? ''}
-              disabled={busy === property.id}
-              onChange={(e) => handleChange(property.id, e.target.value)}
-            >
-              <option value="" disabled>Set status</option>
-              {STATUS_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-          </div>
-        ))}
-      </div>
-    </section>
+    <select
+      className="text-xs border border-gray-300 rounded px-2 py-1 bg-white"
+      value={status ?? ''}
+      disabled={busy}
+      onChange={(e) => handleChange(e.target.value)}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <option value="" disabled>Set status</option>
+      {STATUS_OPTIONS.map((opt) => (
+        <option key={opt.value} value={opt.value}>{opt.label}</option>
+      ))}
+    </select>
   );
 }

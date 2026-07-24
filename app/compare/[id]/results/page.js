@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import MustHaves from '@/components/results/MustHaves';
-import CostReality from '@/components/results/CostReality';
+import PropertyCard from '@/components/results/PropertyCard';
+import CostComparison from '@/components/results/CostComparison';
 import PriorityFit from '@/components/results/PriorityFit';
 import LifestyleFit from '@/components/results/LifestyleFit';
-import QuestionsPanel from '@/components/results/QuestionsPanel';
 import AIAgentPanel from '@/components/results/AIAgentPanel';
 import ExploreMode from '@/components/results/ExploreMode';
-import DecisionStatus from '@/components/results/DecisionStatus';
+import StepNav from '@/components/StepNav';
+import { furthestStepIndex } from '@/lib/steps';
 
 export default function ResultsPage() {
   const { id } = useParams();
@@ -63,6 +63,7 @@ export default function ResultsPage() {
   if (!hasScores) {
     return (
       <main className="min-h-screen px-6 py-10 max-w-xl mx-auto text-center">
+        <StepNav comparisonId={id} currentIndex={3} furthestIndex={furthestStepIndex(data.comparison.status)} />
         <h1 className="text-2xl font-bold mb-2">Ready to Generate Your Comparison</h1>
         <p className="text-gray-600 mb-6">
           We&rsquo;ll estimate costs, commute, nearby amenities, and a fit score for each property based on
@@ -71,7 +72,7 @@ export default function ResultsPage() {
         <button
           onClick={handleGenerate}
           disabled={generating}
-          className="bg-black text-white px-6 py-3 rounded-lg font-medium hover:bg-gray-800 disabled:opacity-50"
+          className="bg-green-700 text-white px-6 py-3 rounded-lg font-medium hover:bg-green-800 disabled:opacity-50"
         >
           {generating ? 'Generating...' : 'Generate Comparison'}
         </button>
@@ -85,8 +86,14 @@ export default function ResultsPage() {
   const activeCommute = scenario?.commuteByPropertyId ?? data.commuteByPropertyId;
   const baseDims = data.scoresByPropertyId[data.properties[0]?.id]?.dimension_scores;
 
+  const maxMonthly = Math.max(1, ...data.properties.map((p) => activeCostSummary[p.id]?.monthlyMax ?? 0));
+
+  // 2 or 3 properties both get a clean grid — never assume 3.
+  const cardGridCols = data.properties.length >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2';
+
   return (
     <main className="min-h-screen px-6 py-10 max-w-5xl mx-auto space-y-12">
+      <StepNav comparisonId={id} currentIndex={3} furthestIndex={furthestStepIndex(data.comparison.status)} />
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <h1 className="text-2xl font-bold">Your Comparison</h1>
         <div className="flex items-start gap-2">
@@ -107,19 +114,31 @@ export default function ResultsPage() {
         </div>
       </div>
 
-      <DecisionStatus
-        comparisonId={id}
-        properties={data.properties}
-        decisionStatusByPropertyId={data.decisionStatusByPropertyId}
-        onChanged={load}
-      />
+      <section>
+        <div className={`grid grid-cols-1 ${cardGridCols} gap-4`}>
+          {data.properties.map((property, i) => (
+            <PropertyCard
+              key={property.id}
+              comparisonId={id}
+              property={property}
+              index={i}
+              profile={data.profile}
+              costLineItems={activeCostLineItems[property.id]}
+              costSummary={activeCostSummary[property.id]}
+              score={activeScores[property.id]}
+              questions={data.questionsByPropertyId[property.id]}
+              decisionStatus={data.decisionStatusByPropertyId?.[property.id]}
+              onDecisionChanged={load}
+              onQuestionsChanged={handleRecalculated}
+            />
+          ))}
+        </div>
+      </section>
 
-      <MustHaves properties={data.properties} profile={data.profile} />
-
-      <CostReality
+      <CostComparison
         properties={data.properties}
         costLineItemsByPropertyId={activeCostLineItems}
-        costSummaryByPropertyId={activeCostSummary}
+        maxMonthly={maxMonthly}
       />
 
       <PriorityFit properties={data.properties} scoresByPropertyId={activeScores} />
@@ -129,13 +148,6 @@ export default function ResultsPage() {
         profile={data.profile}
         amenitiesByPropertyId={data.amenitiesByPropertyId}
         commuteByPropertyId={activeCommute}
-      />
-
-      <QuestionsPanel
-        comparisonId={id}
-        properties={data.properties}
-        questionsByPropertyId={data.questionsByPropertyId}
-        onRecalculated={handleRecalculated}
       />
 
       <AIAgentPanel comparisonId={id} />

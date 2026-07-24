@@ -80,17 +80,17 @@ export default function ProfileEditor({ profile, onSave, onKeepTalking }) {
   }
 
   return (
-    <div className="border rounded-xl p-4 space-y-4">
+    <div className="border border-gray-300 rounded-xl bg-white p-5 space-y-5">
       <div>
-        <p className="text-xs uppercase tracking-wide text-gray-500 mb-1">Commute</p>
+        <p className="text-xs uppercase tracking-wide text-gray-500 font-medium mb-1.5">Commute</p>
         <input
-          className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm mb-2"
+          className={`${fieldClass()} mb-2`}
           placeholder="Main commute destination"
           value={form.commute_destination_address}
           onChange={(e) => update('commute_destination_address', e.target.value)}
         />
         <select
-          className="border border-gray-300 rounded px-2 py-1.5 text-sm"
+          className={fieldClass('w-auto')}
           value={form.commute_mode}
           onChange={(e) => update('commute_mode', e.target.value)}
         >
@@ -102,30 +102,30 @@ export default function ProfileEditor({ profile, onSave, onKeepTalking }) {
       </div>
 
       <div>
-        <p className="text-xs uppercase tracking-wide text-gray-500 mb-1">Household</p>
+        <p className="text-xs uppercase tracking-wide text-gray-500 font-medium mb-1.5">Household</p>
         <div className="flex gap-2">
-          <input className="w-1/3 border border-gray-300 rounded px-2 py-1.5 text-sm" type="number"
+          <input className={`${fieldClass()} w-1/3`} type="number"
             placeholder="Adults" value={form.adults} onChange={(e) => update('adults', e.target.value)} />
-          <input className="w-1/3 border border-gray-300 rounded px-2 py-1.5 text-sm" type="number"
+          <input className={`${fieldClass()} w-1/3`} type="number"
             placeholder="Kids" value={form.kids} onChange={(e) => update('kids', e.target.value)} />
-          <input className="w-1/3 border border-gray-300 rounded px-2 py-1.5 text-sm" type="number"
+          <input className={`${fieldClass()} w-1/3`} type="number"
             placeholder="Roommates" value={form.roommates} onChange={(e) => update('roommates', e.target.value)} />
         </div>
       </div>
 
       <div className="flex gap-6">
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-2 text-sm text-gray-700">
           <input type="checkbox" checked={form.has_pet} onChange={(e) => update('has_pet', e.target.checked)} />
           Has a pet
         </label>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-2 text-sm text-gray-700">
           <input type="checkbox" checked={form.needs_parking} onChange={(e) => update('needs_parking', e.target.checked)} />
           Needs parking
         </label>
       </div>
       {form.has_pet && (
         <input
-          className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm"
+          className={fieldClass()}
           placeholder="Pet details"
           value={form.pet_details}
           onChange={(e) => update('pet_details', e.target.value)}
@@ -133,69 +133,74 @@ export default function ProfileEditor({ profile, onSave, onKeepTalking }) {
       )}
 
       <div>
-        <p className="text-xs uppercase tracking-wide text-gray-500 mb-1">Budget</p>
+        <p className="text-xs uppercase tracking-wide text-gray-500 font-medium mb-1.5">Budget</p>
         <div className="flex gap-2">
-          <input className="w-1/2 border border-gray-300 rounded px-2 py-1.5 text-sm" type="number"
+          <input className={`${fieldClass()} w-1/2`} type="number"
             placeholder="Monthly budget" value={form.monthly_budget} onChange={(e) => update('monthly_budget', e.target.value)} />
-          <input className="w-1/2 border border-gray-300 rounded px-2 py-1.5 text-sm" type="number"
+          <input className={`${fieldClass()} w-1/2`} type="number"
             placeholder="Move-in cash budget" value={form.movein_budget} onChange={(e) => update('movein_budget', e.target.value)} />
         </div>
       </div>
 
       <div>
-        <p className="text-xs uppercase tracking-wide text-gray-500 mb-1">Must-haves (comma separated)</p>
-        <input className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm"
+        <p className="text-xs uppercase tracking-wide text-gray-500 font-medium mb-1.5">Must-haves (comma separated)</p>
+        <input className={fieldClass()}
           value={form.must_haves} onChange={(e) => update('must_haves', e.target.value)} />
       </div>
 
       <div>
-        <p className="text-xs uppercase tracking-wide text-gray-500 mb-1">Conditions to avoid (comma separated)</p>
-        <input className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm"
+        <p className="text-xs uppercase tracking-wide text-gray-500 font-medium mb-1.5">Conditions to avoid (comma separated)</p>
+        <input className={fieldClass()}
           value={form.avoid_conditions} onChange={(e) => update('avoid_conditions', e.target.value)} />
       </div>
 
       <div>
-        <p className="text-xs uppercase tracking-wide text-gray-500 mb-1">Priorities (one per line, "dimension: weight 1-5")</p>
-        <textarea className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm" rows={3}
+        <p className="text-xs uppercase tracking-wide text-gray-500 font-medium mb-1.5">Priorities</p>
+        <p className="text-xs text-gray-500 mb-1.5">One per line, &ldquo;dimension: weight 1&ndash;5&rdquo; — e.g. &ldquo;commute: 5&rdquo;</p>
+        <textarea className={fieldClass()} rows={3}
           value={form.priorities} onChange={(e) => update('priorities', e.target.value)} />
       </div>
 
       <div>
-        <p className="text-xs uppercase tracking-wide text-gray-500 mb-1">Preferred detail level</p>
-        <select className="border border-gray-300 rounded px-2 py-1.5 text-sm"
+        <p className="text-xs uppercase tracking-wide text-gray-500 font-medium mb-1.5">Preferred detail level</p>
+        <select className={fieldClass('w-auto')}
           value={form.detail_level} onChange={(e) => update('detail_level', e.target.value)}>
           {DETAIL_LEVELS.map((d) => <option key={d} value={d}>{d}</option>)}
         </select>
       </div>
 
       <div>
-        <p className="text-xs uppercase tracking-wide text-gray-500 mb-1">Anything else you told us</p>
-        <textarea className="w-full border border-gray-300 rounded px-2 py-1.5 text-sm" rows={2}
+        <p className="text-xs uppercase tracking-wide text-gray-500 font-medium mb-1.5">Anything else you told us</p>
+        <textarea className={fieldClass()} rows={2}
           value={form.free_text_notes} onChange={(e) => update('free_text_notes', e.target.value)} />
       </div>
 
-      <div className="flex gap-3 pt-2">
+      <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-gray-200">
         <button
           onClick={() => handleSave(true)}
           disabled={saving}
-          className="bg-black text-white text-sm px-4 py-2 rounded-lg hover:bg-gray-800 disabled:opacity-50"
+          className="mt-4 bg-green-700 text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-green-800 disabled:opacity-50"
         >
           {saving ? 'Saving...' : 'Confirm'}
         </button>
         <button
           onClick={() => handleSave(false)}
           disabled={saving}
-          className="border border-gray-300 text-sm px-4 py-2 rounded-lg hover:bg-gray-50 disabled:opacity-50"
+          className="mt-4 border border-gray-300 text-sm px-4 py-2 rounded-lg hover:bg-gray-50 disabled:opacity-50"
         >
           Save Edits
         </button>
         <button
           onClick={onKeepTalking}
-          className="text-sm px-4 py-2 rounded-lg text-gray-600 hover:underline"
+          className="mt-4 text-sm px-4 py-2 rounded-lg text-gray-600 hover:underline"
         >
           Keep Talking to AI
         </button>
       </div>
     </div>
   );
+}
+
+function fieldClass(extra = 'w-full') {
+  return `${extra} border border-gray-300 rounded px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-green-700/40 focus:border-green-700`;
 }

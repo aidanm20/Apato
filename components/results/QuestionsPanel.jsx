@@ -2,7 +2,11 @@
 
 import { useState } from 'react';
 
-function QuestionRow({ comparisonId, property, question, onAnswered }) {
+// Per-property question row and add-question affordance. Rendered inside a
+// PropertyCard's detail rather than a page-level "compare all questions"
+// section, so each property's open questions live next to that property's
+// own cost/fit detail instead of a fourth 3-column grid.
+export function QuestionRow({ comparisonId, question, onAnswered }) {
   const [answering, setAnswering] = useState(false);
   const [answerText, setAnswerText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -62,7 +66,7 @@ function QuestionRow({ comparisonId, property, question, onAnswered }) {
           <button
             onClick={handleSubmitAnswer}
             disabled={busy}
-            className="bg-black text-white text-xs px-3 py-1 rounded hover:bg-gray-800 disabled:opacity-50"
+            className="bg-green-700 text-white text-xs px-3 py-1 rounded hover:bg-green-800 disabled:opacity-50"
           >
             {busy ? 'Saving...' : 'Save'}
           </button>
@@ -72,7 +76,7 @@ function QuestionRow({ comparisonId, property, question, onAnswered }) {
   );
 }
 
-function AddQuestion({ comparisonId, propertyId, onAdded }) {
+export function AddQuestion({ comparisonId, propertyId, onAdded }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -109,42 +113,10 @@ function AddQuestion({ comparisonId, propertyId, onAdded }) {
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
-      <button onClick={handleAdd} disabled={busy} className="bg-black text-white text-xs px-3 py-1 rounded hover:bg-gray-800 disabled:opacity-50">
+      <button onClick={handleAdd} disabled={busy} className="bg-green-700 text-white text-xs px-3 py-1 rounded hover:bg-green-800 disabled:opacity-50">
         Add
       </button>
     </div>
   );
 }
 
-export default function QuestionsPanel({ comparisonId, properties, questionsByPropertyId, onRecalculated }) {
-  return (
-    <section>
-      <h2 className="text-lg font-semibold mb-1">Questions &amp; Unknown Information</h2>
-      <p className="text-sm text-gray-500 mb-4">
-        Confirm these before applying. Answering updates costs, scores, and ranking automatically.
-      </p>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {properties.map((property) => {
-          const questions = (questionsByPropertyId[property.id] ?? []).slice(0, 8);
-          return (
-            <div key={property.id} className="border rounded-xl p-4">
-              <p className="font-semibold mb-2">Before applying to {property.address?.split(',')[0] ?? 'this property'}</p>
-              {questions.length === 0 && <p className="text-sm text-gray-500">No open questions.</p>}
-              {questions.map((q) => (
-                <QuestionRow
-                  key={q.id}
-                  comparisonId={comparisonId}
-                  property={property}
-                  question={q}
-                  onAnswered={onRecalculated}
-                />
-              ))}
-              <AddQuestion comparisonId={comparisonId} propertyId={property.id} onAdded={onRecalculated} />
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
-}

@@ -41,8 +41,13 @@ export default function AuthWidget() {
   if (user) {
     return (
       <div className="flex items-center gap-3 text-sm">
-        <span className="text-gray-500">{user.email}</span>
-        <button onClick={handleSignOut} className="underline hover:no-underline">Sign out</button>
+        <span className="text-gray-500 hidden sm:inline">{user.email}</span>
+        <button
+          onClick={handleSignOut}
+          className="text-gray-600 font-medium hover:text-gray-900 transition-colors"
+        >
+          Sign out
+        </button>
       </div>
     );
   }
@@ -58,14 +63,14 @@ export default function AuthWidget() {
         placeholder="you@example.com"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
-        className="border border-gray-300 rounded px-2 py-1 text-sm w-48"
+        className="border border-gray-300 rounded-lg px-3 py-2 text-sm w-44 sm:w-48 focus:outline-none focus:ring-2 focus:ring-green-700/20 focus:border-green-700"
       />
       <button
         onClick={handleSendLink}
         disabled={busy || !email.trim()}
-        className="border border-gray-300 rounded px-3 py-1 hover:bg-gray-50 disabled:opacity-50"
+        className="bg-green-700 text-white font-medium px-4 py-2 rounded-lg hover:bg-green-800 disabled:opacity-50 disabled:hover:bg-green-700 transition-colors"
       >
-        {busy ? 'Sending...' : 'Sign in'}
+        {busy ? 'Sending…' : 'Sign in'}
       </button>
       {error && <span className="text-red-600 text-xs">{error}</span>}
     </div>

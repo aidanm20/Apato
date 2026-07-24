@@ -1,21 +1,13 @@
 import { supabase } from '@/lib/supabase';
 import { authorizeComparison } from '@/lib/authorizeComparison';
 import { computeDiff, nextChatTurn } from '@/lib/comparisonAI';
+import { getProperties, getOrCreateProfile } from '@/lib/profile';
 
 const PROFILE_FIELDS = [
   'commute_destination_address', 'commute_mode', 'household', 'has_pet', 'pet_details',
   'needs_parking', 'monthly_budget', 'movein_budget', 'must_haves', 'priorities',
   'avoid_conditions', 'detail_level', 'free_text_notes',
 ];
-
-async function getProperties(comparisonId) {
-  const { data } = await supabase
-    .from('comparison_properties')
-    .select('*')
-    .eq('comparison_id', comparisonId)
-    .order('position');
-  return data ?? [];
-}
 
 async function getHistory(comparisonId) {
   const { data } = await supabase
@@ -24,22 +16,6 @@ async function getHistory(comparisonId) {
     .eq('comparison_id', comparisonId)
     .order('created_at');
   return data ?? [];
-}
-
-async function getOrCreateProfile(comparisonId) {
-  const { data: existing } = await supabase
-    .from('user_profiles')
-    .select('*')
-    .eq('comparison_id', comparisonId)
-    .maybeSingle();
-  if (existing) return existing;
-
-  const { data: created } = await supabase
-    .from('user_profiles')
-    .insert({ comparison_id: comparisonId })
-    .select()
-    .single();
-  return created;
 }
 
 export async function GET(request, { params }) {
@@ -56,7 +32,7 @@ export async function GET(request, { params }) {
     .eq('comparison_id', comparisonId)
     .maybeSingle();
 
-  return Response.json({ history, profile: profile ?? null });
+  return Response.json({ history, profile: profile ?? null, status: comparison.status });
 }
 
 export async function POST(request, { params }) {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Chip from '@/components/Chip';
 
 const SUGGESTIONS = [
   'Why is one property ranked above the others?',
@@ -41,13 +42,7 @@ export default function AIAgentPanel({ comparisonId }) {
       {messages.length === 0 && (
         <div className="flex flex-wrap gap-2 mb-3">
           {SUGGESTIONS.map((s) => (
-            <button
-              key={s}
-              onClick={() => send(s)}
-              className="text-xs border border-gray-300 rounded-full px-3 py-1.5 hover:bg-gray-50"
-            >
-              {s}
-            </button>
+            <Chip key={s} label={s} onClick={() => send(s)} size="xs" />
           ))}
         </div>
       )}
@@ -55,7 +50,7 @@ export default function AIAgentPanel({ comparisonId }) {
       <div className="space-y-2 mb-3 max-h-72 overflow-y-auto">
         {messages.map((m, i) => (
           <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${m.role === 'user' ? 'bg-black text-white' : 'bg-gray-100 text-gray-800'}`}>
+            <div className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${m.role === 'user' ? 'bg-green-700 text-white' : 'bg-gray-100 text-gray-800'}`}>
               {m.content}
             </div>
           </div>
@@ -75,7 +70,7 @@ export default function AIAgentPanel({ comparisonId }) {
         <button
           onClick={() => send(input)}
           disabled={busy || !input.trim()}
-          className="bg-black text-white px-4 py-2 rounded-lg text-sm hover:bg-gray-800 disabled:opacity-50"
+          className="bg-green-700 text-white px-4 py-2 rounded-lg text-sm hover:bg-green-800 disabled:opacity-50"
         >
           Send
         </button>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { PROPERTY_COLOR } from '@/lib/chartColors';
 
 const UTILITY_KEYS = ['heat', 'hot_water', 'electricity', 'gas', 'water', 'internet'];
 
@@ -29,9 +30,11 @@ function toNumberOrNull(v) {
   return Number.isNaN(n) ? null : n;
 }
 
-export default function PropertyEditor({ property, onSave, onDelete }) {
+export default function PropertyEditor({ property, index = 0, onSave, onDelete }) {
   const [form, setForm] = useState(() => toFormState(property));
   const [saving, setSaving] = useState(false);
+  const color = PROPERTY_COLOR[index % PROPERTY_COLOR.length];
+  const optionLetter = String.fromCharCode(65 + index);
 
   const isMissing = (field) => property.missing_fields?.includes(field);
 
@@ -74,123 +77,152 @@ export default function PropertyEditor({ property, onSave, onDelete }) {
   }
 
   return (
-    <div className="border rounded-xl p-4">
-      <div className="flex items-center justify-between mb-2">
-        <p className="font-medium">
-          {property.user_confirmed ? 'Confirmed' : 'Is the information below correct?'}
-        </p>
-        <button onClick={() => onDelete(property.id)} className="text-xs text-red-600 hover:underline">
+    <div
+      className={`border rounded-xl bg-white overflow-hidden ${
+        property.user_confirmed ? 'border-green-700' : 'border-gray-300'
+      }`}
+    >
+      <div
+        className={`flex items-center justify-between gap-3 px-5 py-3 ${
+          property.user_confirmed ? 'bg-green-50' : 'border-b border-gray-200'
+        }`}
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span
+            className="shrink-0 w-6 h-6 rounded-full text-white text-xs font-semibold flex items-center justify-center"
+            style={{ backgroundColor: color }}
+            aria-hidden="true"
+          >
+            {optionLetter}
+          </span>
+          <p className="font-medium text-sm truncate">
+            {property.user_confirmed ? (
+              <span className="text-green-700">Confirmed correct</span>
+            ) : (
+              <span className="text-gray-900">Is the information below correct?</span>
+            )}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => onDelete(property.id)}
+          className="shrink-0 text-xs text-gray-500 hover:text-red-700 hover:underline"
+        >
           Remove
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 text-sm">
-        <label className="col-span-2">
-          Address
-          <input className={inputClass(isMissing('address'))} value={form.address}
-            onChange={(e) => update('address', e.target.value)} />
-        </label>
+      <div className="p-5">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+          <label className="col-span-2">
+            <span className="block text-xs text-gray-500 mb-0.5">Address</span>
+            <input className={inputClass(isMissing('address'))} value={form.address}
+              onChange={(e) => update('address', e.target.value)} />
+          </label>
 
-        <label>
-          Rent ($/mo)
-          <input className={inputClass(isMissing('rent'))} type="number" value={form.rent}
-            onChange={(e) => update('rent', e.target.value)} />
-        </label>
-        <label className="flex items-end gap-2">
-          <input type="checkbox" checked={form.rent_is_estimate}
-            onChange={(e) => update('rent_is_estimate', e.target.checked)} />
-          Rent is a "starting at" estimate
-        </label>
+          <label>
+            <span className="block text-xs text-gray-500 mb-0.5">Rent ($/mo)</span>
+            <input className={inputClass(isMissing('rent'))} type="number" value={form.rent}
+              onChange={(e) => update('rent', e.target.value)} />
+          </label>
+          <label className="flex items-end gap-1.5 pb-1.5 text-xs text-gray-600">
+            <input type="checkbox" checked={form.rent_is_estimate}
+              onChange={(e) => update('rent_is_estimate', e.target.checked)} />
+            Rent is a &ldquo;starting at&rdquo; estimate
+          </label>
 
-        <label>
-          Sq ft
-          <input className={inputClass(isMissing('sqft'))} type="number" value={form.sqft}
-            onChange={(e) => update('sqft', e.target.value)} />
-        </label>
-        <label>
-          Property type
-          <input className={inputClass(isMissing('property_type'))} value={form.property_type}
-            onChange={(e) => update('property_type', e.target.value)} placeholder="e.g. studio, 1BR" />
-        </label>
+          <label>
+            <span className="block text-xs text-gray-500 mb-0.5">Sq ft</span>
+            <input className={inputClass(isMissing('sqft'))} type="number" value={form.sqft}
+              onChange={(e) => update('sqft', e.target.value)} />
+          </label>
+          <label>
+            <span className="block text-xs text-gray-500 mb-0.5">Property type</span>
+            <input className={inputClass(isMissing('property_type'))} value={form.property_type}
+              onChange={(e) => update('property_type', e.target.value)} placeholder="e.g. studio, 1BR" />
+          </label>
 
-        <label>
-          Beds
-          <input className={inputClass(isMissing('beds'))} type="number" value={form.beds}
-            onChange={(e) => update('beds', e.target.value)} />
-        </label>
-        <label>
-          Baths
-          <input className={inputClass(isMissing('baths'))} type="number" value={form.baths}
-            onChange={(e) => update('baths', e.target.value)} />
-        </label>
+          <label>
+            <span className="block text-xs text-gray-500 mb-0.5">Beds</span>
+            <input className={inputClass(isMissing('beds'))} type="number" value={form.beds}
+              onChange={(e) => update('beds', e.target.value)} />
+          </label>
+          <label>
+            <span className="block text-xs text-gray-500 mb-0.5">Baths</span>
+            <input className={inputClass(isMissing('baths'))} type="number" value={form.baths}
+              onChange={(e) => update('baths', e.target.value)} />
+          </label>
 
-        <label className="col-span-2">
-          Pet policy
-          <input className={inputClass(isMissing('pet_policy'))} value={form.pet_policy}
-            onChange={(e) => update('pet_policy', e.target.value)} placeholder="Not specified" />
-        </label>
+          <label className="col-span-2">
+            <span className="block text-xs text-gray-500 mb-0.5">Pet policy</span>
+            <input className={inputClass(isMissing('pet_policy'))} value={form.pet_policy}
+              onChange={(e) => update('pet_policy', e.target.value)} placeholder="Not specified" />
+          </label>
 
-        <label className="col-span-2">
-          Parking
-          <input className={inputClass(isMissing('parking_info'))} value={form.parking_info}
-            onChange={(e) => update('parking_info', e.target.value)} placeholder="Not specified" />
-        </label>
+          <label className="col-span-2">
+            <span className="block text-xs text-gray-500 mb-0.5">Parking</span>
+            <input className={inputClass(isMissing('parking_info'))} value={form.parking_info}
+              onChange={(e) => update('parking_info', e.target.value)} placeholder="Not specified" />
+          </label>
 
-        <div className="col-span-2">
-          <p className="mb-1">Utilities included</p>
-          <div className="flex flex-wrap gap-3">
-            {UTILITY_KEYS.map((key) => (
-              <label key={key} className="flex items-center gap-1 text-xs">
-                <input type="checkbox" checked={!!form.utilities_included?.[key]}
-                  onChange={() => toggleUtility(key)} />
-                {key.replace('_', ' ')}
-              </label>
-            ))}
+          <div className="col-span-2">
+            <p className="text-xs text-gray-500 mb-1.5">Utilities included</p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+              {UTILITY_KEYS.map((key) => (
+                <label key={key} className="flex items-center gap-1.5 text-xs text-gray-700">
+                  <input type="checkbox" checked={!!form.utilities_included?.[key]}
+                    onChange={() => toggleUtility(key)} />
+                  {key.replace('_', ' ')}
+                </label>
+              ))}
+            </div>
           </div>
+
+          <label>
+            <span className="block text-xs text-gray-500 mb-0.5">Security deposit</span>
+            <input className={inputClass(isMissing('deposit_amount'))} type="number" value={form.deposit_amount}
+              onChange={(e) => update('deposit_amount', e.target.value)} />
+          </label>
+          <label>
+            <span className="block text-xs text-gray-500 mb-0.5">Broker fee</span>
+            <input className={inputClass(isMissing('broker_fee'))} type="number" value={form.broker_fee}
+              onChange={(e) => update('broker_fee', e.target.value)} />
+          </label>
+          <label>
+            <span className="block text-xs text-gray-500 mb-0.5">Application fee</span>
+            <input className={inputClass(isMissing('application_fee'))} type="number" value={form.application_fee}
+              onChange={(e) => update('application_fee', e.target.value)} />
+          </label>
+          <label>
+            <span className="block text-xs text-gray-500 mb-0.5">Lease term (months)</span>
+            <input className={inputClass(isMissing('lease_term_months'))} type="number" value={form.lease_term_months}
+              onChange={(e) => update('lease_term_months', e.target.value)} />
+          </label>
         </div>
 
-        <label>
-          Security deposit
-          <input className={inputClass(isMissing('deposit_amount'))} type="number" value={form.deposit_amount}
-            onChange={(e) => update('deposit_amount', e.target.value)} />
-        </label>
-        <label>
-          Broker fee
-          <input className={inputClass(isMissing('broker_fee'))} type="number" value={form.broker_fee}
-            onChange={(e) => update('broker_fee', e.target.value)} />
-        </label>
-        <label>
-          Application fee
-          <input className={inputClass(isMissing('application_fee'))} type="number" value={form.application_fee}
-            onChange={(e) => update('application_fee', e.target.value)} />
-        </label>
-        <label>
-          Lease term (months)
-          <input className={inputClass(isMissing('lease_term_months'))} type="number" value={form.lease_term_months}
-            onChange={(e) => update('lease_term_months', e.target.value)} />
-        </label>
+        {property.source !== 'manual' && property.missing_fields?.length > 0 && (
+          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-4">
+            Not found in the source: {property.missing_fields.join(', ')}. Fill in what you know, or leave blank —
+            we&rsquo;ll flag it as unconfirmed later instead of guessing.
+          </p>
+        )}
+
+        {!property.user_confirmed && (
+          <button
+            onClick={handleConfirm}
+            disabled={saving}
+            className="mt-4 bg-green-700 text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-green-800 disabled:opacity-50"
+          >
+            {saving ? 'Saving...' : 'Confirm this is correct'}
+          </button>
+        )}
       </div>
-
-      {property.missing_fields?.length > 0 && (
-        <p className="text-xs text-amber-600 mt-2">
-          Not found in the source: {property.missing_fields.join(', ')}. Fill in what you know, or leave blank —
-          we'll flag it as unconfirmed later instead of guessing.
-        </p>
-      )}
-
-      {!property.user_confirmed && (
-        <button
-          onClick={handleConfirm}
-          disabled={saving}
-          className="mt-3 bg-black text-white text-sm px-4 py-2 rounded-lg hover:bg-gray-800"
-        >
-          {saving ? 'Saving...' : 'Confirm this is correct'}
-        </button>
-      )}
     </div>
   );
 }
 
 function inputClass(missing) {
-  return `w-full border rounded px-2 py-1 mt-0.5 ${missing ? 'border-amber-400 bg-amber-50 text-gray-900' : 'border-gray-300'}`;
+  return `w-full border rounded px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-green-700/40 focus:border-green-700 ${
+    missing ? 'border-amber-400 bg-amber-50 text-amber-900' : 'border-gray-300'
+  }`;
 }

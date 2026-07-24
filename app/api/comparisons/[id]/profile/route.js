@@ -20,7 +20,7 @@ export async function GET(request, { params }) {
     .eq('comparison_id', comparisonId)
     .maybeSingle();
 
-  return Response.json({ profile: profile ?? null });
+  return Response.json({ profile: profile ?? null, status: comparison.status });
 }
 
 export async function PATCH(request, { params }) {

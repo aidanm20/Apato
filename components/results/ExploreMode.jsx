@@ -1,20 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { labelForDimension } from '@/lib/priorityFit';
 
 const COMMUTE_MODES = ['walk', 'bike', 'drive', 'transit'];
 
-const DIMENSION_LABEL = {
-  monthly_affordability: 'Monthly affordability',
-  movein_affordability: 'Move-in affordability',
-  commute: 'Commute',
-  space: 'Space',
-  pet_fit: 'Pet fit',
-  parking_fit: 'Parking fit',
-};
-
 function labelFor(key, dims) {
-  return dims?.[key]?.label ?? DIMENSION_LABEL[key] ?? key.replace(/^amenity_/, '').replace(/_/g, ' ');
+  return labelForDimension(key, dims ?? {});
 }
 
 function priorityWeight(priorities, dimensionKey, dims) {
@@ -205,7 +197,7 @@ export default function ExploreMode({ comparisonId, baseProfile, baseDims, onRes
         <button
           onClick={() => applyPreview(currentOverrides())}
           disabled={busy}
-          className="bg-black text-white text-sm px-4 py-2 rounded-lg hover:bg-gray-800 disabled:opacity-50"
+          className="bg-green-700 text-white text-sm px-4 py-2 rounded-lg hover:bg-green-800 disabled:opacity-50"
         >
           {busy ? 'Calculating...' : 'Preview This Scenario'}
         </button>
