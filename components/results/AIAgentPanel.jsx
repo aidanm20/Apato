@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import Chip from '@/components/Chip';
+import RLButton from '@/components/RLButton';
+import IconBadge from '@/components/IconBadge';
 
 const SUGGESTIONS = [
   'Why is one property ranked above the others?',
@@ -33,9 +35,12 @@ export default function AIAgentPanel({ comparisonId }) {
   }
 
   return (
-    <section className="border rounded-xl p-4">
-      <h2 className="text-lg font-semibold mb-1">Ask About This Comparison</h2>
-      <p className="text-sm text-gray-500 mb-3">
+    <section className="bg-cream-raised border-2 border-ink rounded-2xl p-5">
+      <div className="flex items-center gap-2.5 mb-1">
+        <IconBadge icon="match" color="signal" size={30} />
+        <h2 className="font-display font-bold text-lg">Ask About This Comparison</h2>
+      </div>
+      <p className="text-sm text-ink/60 mb-3">
         Grounded in your actual data — it will tell you what&rsquo;s confirmed vs. estimated, and won&rsquo;t invent facts.
       </p>
 
@@ -50,30 +55,24 @@ export default function AIAgentPanel({ comparisonId }) {
       <div className="space-y-2 mb-3 max-h-72 overflow-y-auto">
         {messages.map((m, i) => (
           <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${m.role === 'user' ? 'bg-green-700 text-white' : 'bg-gray-100 text-gray-800'}`}>
+            <div className={`max-w-[85%] rounded-2xl px-3.5 py-2 text-sm border-2 border-ink ${m.role === 'user' ? 'bg-iris text-white' : 'bg-cream text-ink'}`}>
               {m.content}
             </div>
           </div>
         ))}
-        {busy && <p className="text-xs text-gray-400">Thinking...</p>}
+        {busy && <p className="text-xs text-ink/65">Thinking...</p>}
       </div>
 
       <div className="flex gap-2">
         <input
-          className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm"
+          className="flex-1 border-2 border-ink bg-cream-raised rounded-full px-4 py-2 text-sm focus:outline-none focus:border-signal"
           placeholder="Ask a question about this comparison..."
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && send(input)}
           disabled={busy}
         />
-        <button
-          onClick={() => send(input)}
-          disabled={busy || !input.trim()}
-          className="bg-green-700 text-white px-4 py-2 rounded-lg text-sm hover:bg-green-800 disabled:opacity-50"
-        >
-          Send
-        </button>
+        <RLButton onClick={() => send(input)} disabled={busy || !input.trim()}>Send</RLButton>
       </div>
     </section>
   );

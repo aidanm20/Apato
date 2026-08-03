@@ -13,12 +13,12 @@ export default function StepNav({ comparisonId, currentIndex, furthestIndex }) {
       {prevStep ? (
         <Link
           href={prevStep.path(comparisonId)}
-          className="text-sm text-gray-500 hover:underline shrink-0"
+          className="text-sm font-semibold text-ink/70 hover:text-ink shrink-0"
         >
           &larr; Back
         </Link>
       ) : (
-        <span className="text-sm text-gray-300 shrink-0">&larr; Back</span>
+        <span className="text-sm text-ink/25 shrink-0">&larr; Back</span>
       )}
 
       <ol className="flex items-center gap-2 flex-1 min-w-0">
@@ -27,12 +27,12 @@ export default function StepNav({ comparisonId, currentIndex, furthestIndex }) {
           const isCurrent = i === currentIndex;
           const content = (
             <span
-              className={`text-xs px-2.5 py-1 rounded-full border whitespace-nowrap ${
+              className={`text-xs font-bold px-2.5 py-1 rounded-full border-2 whitespace-nowrap ${
                 isCurrent
-                  ? 'bg-green-700 text-white border-green-700'
+                  ? 'bg-zest border-ink text-ink'
                   : reachable
-                  ? 'border-gray-300 text-gray-700'
-                  : 'border-gray-200 text-gray-300'
+                  ? 'border-ink/40 text-ink/70'
+                  : 'border-ink/15 text-ink/25'
               }`}
             >
               {i + 1}. {step.label}
@@ -45,7 +45,7 @@ export default function StepNav({ comparisonId, currentIndex, furthestIndex }) {
               ) : (
                 content
               )}
-              {i < STEPS.length - 1 && <span className="text-gray-200">&ndash;</span>}
+              {i < STEPS.length - 1 && <span className="text-ink/20">&ndash;</span>}
             </li>
           );
         })}
@@ -54,12 +54,12 @@ export default function StepNav({ comparisonId, currentIndex, furthestIndex }) {
       {nextStep ? (
         <Link
           href={nextStep.path(comparisonId)}
-          className="text-sm text-gray-500 hover:underline shrink-0"
+          className="text-sm font-semibold text-ink/70 hover:text-ink shrink-0"
         >
           Next &rarr;
         </Link>
       ) : (
-        <span className="text-sm text-gray-300 shrink-0">Next &rarr;</span>
+        <span className="text-sm text-ink/25 shrink-0">Next &rarr;</span>
       )}
     </div>
   );

@@ -1,21 +1,22 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Baloo_2, Inter } from "next/font/google";
 import Link from "next/link";
 import AuthWidget from "@/components/AuthWidget";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const baloo = Baloo_2({
+  variable: "--font-baloo",
   subsets: ["latin"],
+  weight: ["600", "700", "800"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "Reimagine Renting",
+  title: "RentLens",
   description: "Compare the properties you've already found — costs, commute, and fit for your real life.",
 };
 
@@ -27,21 +28,20 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${baloo.variable} ${inter.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
-        <header className="sticky top-0 z-40 bg-white/90 backdrop-blur border-b border-gray-100">
+      <body className="min-h-full flex flex-col bg-cream text-ink">
+        <header className="sticky top-0 z-40 bg-cream/95 backdrop-blur border-b-2 border-ink">
           <div className="flex items-center justify-between px-6 py-3.5 max-w-6xl mx-auto">
-            <Link href="/" className="flex items-center gap-2 font-bold text-gray-900 tracking-tight">
-              <span className="w-2 h-2 rounded-full bg-green-700" aria-hidden="true" />
-              Reimagine Renting
+            <Link href="/" className="font-display font-extrabold text-lg tracking-tight text-ink">
+              RentLens
             </Link>
             <div className="flex items-center gap-3">
               <Link
                 href="/account"
-                className="border border-gray-300 text-gray-900 text-sm font-medium px-4 py-2 rounded-lg hover:bg-gray-50 hover:border-gray-400 transition-colors"
+                className="hidden sm:inline-block text-center border-2 border-ink text-ink text-sm font-bold px-4 py-2 rounded-full hover:bg-cream-raised transition-colors"
               >
-                My Comparisons
+                Rental Cases
               </Link>
               <AuthWidget />
             </div>

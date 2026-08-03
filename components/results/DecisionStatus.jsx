@@ -30,7 +30,7 @@ export default function DecisionStatus({ comparisonId, property, status, onChang
 
   return (
     <select
-      className="text-xs border border-gray-300 rounded px-2 py-1 bg-white"
+      className="text-xs font-semibold border-2 border-ink rounded-full px-2.5 py-1 bg-cream-raised"
       value={status ?? ''}
       disabled={busy}
       onChange={(e) => handleChange(e.target.value)}

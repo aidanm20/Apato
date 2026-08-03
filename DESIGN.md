@@ -1,215 +1,193 @@
 ---
-name: Reimagine Renting
-description: A trusted second opinion for renters who've already found a few apartments and need to see which one truly fits.
+name: RentLens
+description: A bold, hand-drawn decision-layer for NYC renters, guided by the mascot Rae through a cream-and-blob illustrated world.
 colors:
-  ink: "#171717"
-  paper: "#ffffff"
-  border-neutral: "#d1d5db"
-  muted: "#6b7280"
-  primary: "#15803d"
-  primary-bg: "#f0fdf4"
-  primary-hover: "#166534"
-  confidence-medium: "#b45309"
-  confidence-medium-bg: "#fffbeb"
-  confidence-low: "#b91c1c"
-  confidence-low-bg: "#fef2f2"
-  chart-listed: "#2a78d6"
-  chart-included: "#1baf7a"
-  chart-estimated: "#eda100"
-  chart-based-on-needs: "#4a3aa7"
-  chart-neutral-line: "#898781"
+  ink: "#15161B"
+  cream: "#FAF5E9"
+  cream-raised: "#FFFFFF"
+  zest: "#DCE83C"
+  iris: "#8B6EF2"
+  iris-soft: "#C9BBF5"
+  coral: "#E85B3E"
+  signal: "#2F58F0"
+  moss: "#4C8C3C"
 typography:
+  display:
+    fontFamily: "'Baloo 2', 'Segoe UI Rounded', sans-serif"
+    fontWeight: 800
+    lineHeight: 1.02
+    letterSpacing: "-0.01em"
   body:
-    fontFamily: "Arial, Helvetica, sans-serif"
-    fontSize: "16px"
+    fontFamily: "'Inter', 'Segoe UI', sans-serif"
     fontWeight: 400
     lineHeight: 1.5
   label:
-    fontFamily: "Arial, Helvetica, sans-serif"
-    fontSize: "12px"
-    fontWeight: 500
-    letterSpacing: "0.05em"
+    fontFamily: "'Inter', 'Segoe UI', sans-serif"
+    fontWeight: 700
+    letterSpacing: "0.02em"
 rounded:
-  input: "4px"
-  swatch: "2px"
-  control: "8px"
-  surface: "12px"
-  full: "9999px"
-spacing:
-  xs: "8px"
-  sm: "12px"
+  sm: "10px"
   md: "16px"
   lg: "24px"
-  xl: "40px"
+  pill: "999px"
+spacing:
+  sm: "8px"
+  md: "16px"
+  lg: "32px"
+  xl: "56px"
 components:
   button-primary:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.paper}"
-    rounded: "{rounded.control}"
-    padding: "10px 16px"
+    backgroundColor: "{colors.zest}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    padding: "14px 28px"
   button-primary-hover:
-    backgroundColor: "{colors.primary-hover}"
-  button-primary-large:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.paper}"
-    rounded: "{rounded.control}"
-    padding: "12px 24px"
+    backgroundColor: "{colors.zest}"
+    textColor: "{colors.ink}"
   button-secondary:
-    backgroundColor: "{colors.paper}"
+    backgroundColor: "{colors.cream-raised}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.control}"
-    padding: "10px 16px"
+    rounded: "{rounded.pill}"
+    padding: "14px 28px"
+  chip:
+    backgroundColor: "{colors.cream-raised}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    padding: "8px 16px"
+  chip-selected:
+    backgroundColor: "{colors.zest}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    padding: "8px 16px"
   card:
-    backgroundColor: "{colors.paper}"
-    rounded: "{rounded.surface}"
-    padding: "20px"
-  input:
-    backgroundColor: "{colors.paper}"
+    backgroundColor: "{colors.cream-raised}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.input}"
-    padding: "4px 8px"
+    rounded: "{rounded.lg}"
+    padding: "20px"
 ---
 
-# Design System: Reimagine Renting
+# Design System: RentLens
 
 ## Overview
 
-**Creative North Star: "The Trusted Second Opinion"**
+**Creative North Star: "The Renter's Field Guide"**
 
-Reimagine Renting is the calm, plain-spoken friend a renter consults after they've already done the hard part — finding two or three real apartments. The interface never competes with the decision itself: no marketing gloss, no urgency tricks, no dark patterns nudging toward a listing. It reads like a well-kept notebook that happens to be very good at math and very honest about what it doesn't know yet.
+RentLens replaces the sterile comparison-spreadsheet look with the feel of a friendly, hand-annotated field guide — the kind a sharp friend would sketch for you on a napkin before you sign a lease. The world is built from thick black outlines, a warm unbleached-paper ground, oversized organic blob shapes, and a small mascot named **Rae** who narrates the process in a speech bubble at every step. It is confident and a little playful without being childish: the humor lives in the shapes and the mascot, never in the numbers, which stay plain, legible, and precise.
 
-The system is currently monochrome-structural — near-black ink on white paper, thin gray borders, no shadows — inherited from an unstyled MVP scaffold rather than a deliberate flat-design commitment. This pass introduces the system's first real brand decision: a confident green accent, matching the product's house-icon logo mark, that replaces black as the signature color for primary actions, current/selected states, and every "this is good / this is the answer" moment — cost confidence, priority-fit rings, confirmed states — while black/white/gray remain the structural neutral base for text, borders, and surfaces. Brand and "positive" are deliberately the same color here: a fit score or a confirmed field should feel reassuring, not clinical. Amber and red stay reserved for genuine warnings (missing data, low confidence) and never blend with the brand/positive role.
+Structurally, RentLens commits to **one idea per screen**. Where the old app scrolled a form or a chat log, RentLens prefers a single full-viewport composition: one question, one decision, one Rae line — with a visible progress bar so the renter always knows how far they are into the process. Density is reserved for the results table, the one place where seeing everything at once is the entire point.
 
-Elevation is not yet a settled invariant. The incumbent flat/bordered look was default, not designed — this system stays open to a future pass that adds subtle depth (e.g. a soft lift on hover/focus) to make interactive elements feel more tactile, without abandoning the calm, low-noise baseline.
-
-A note on restraint going forward: reference mockups exist showing a fuller product (photo-rich comparison cards, a named AI assistant, a broader Dashboard/Shortlist/Research navigation) beyond the current MVP's single compare flow. Their layout and interaction ideas — uniform-green match rings instead of red/amber/green score coding, a persistent help affordance, photography in comparison cards — are worth carrying forward deliberately, surface by surface, not adopted wholesale. Do not expand navigation or add unbuilt sections on their authority alone.
+Rejected: soft drop shadows, gradient fills, generic rounded-rectangle icon tiles, corporate blue-on-white SaaS chrome, and a cold neutral gray/green palette pretending to be "trustworthy."
 
 **Key Characteristics:**
-- Monochrome structure (ink/paper/border-neutral) carries almost all of the UI; color is spent deliberately, never decoratively.
-- One brand accent (green) marks every primary action, current/selected state, and positive/confirmed outcome — nothing else competes for that role.
-- Match and fit scores stay a single reassuring green regardless of score value; nuance lives in the text label ("Fair match" / "Excellent match"), not in red-amber-green traffic-lighting a renter's own choices.
-- Genuine warnings (missing data, low confidence) stay amber/red and are never confused with the brand/positive green.
-- Radius scales with surface size: sharper for inputs, rounder for cards, fully round for pills — never ornamental.
-- No shadows at rest; if depth is added, it appears only as a response to interaction, not as ambient decoration.
+- Cream paper ground, never pure white as the primary surface — white is reserved for raised cards.
+- Every interactive surface gets a 2px ink outline — no borderless floating elements.
+- Depth comes from a hard offset "sticker" shadow, never a soft blur.
+- Rae's speech bubble is the narration device: it replaces generic helper text wherever it can carry the same information with personality.
+- Large flat organic blobs anchor exactly two opposite page corners as ambient color (one dominant, one secondary), always behind content, never intersecting readable text.
 
 ## Colors
 
-The palette is almost entirely neutral by design, with one confident accent that does double duty as the "positive" signal, and a small functional warning set that must never be read as branding.
+A warm, high-energy palette used at page scale — one dominant blob color leads each screen while the rest recede as accents. This is a **Full palette** strategy (4 named roles), not a single-accent system.
 
 ### Primary
-- **Confident Green** (`#15803d`): every primary button, the current step in navigation, active/selected chip state, confirmed states, and priority-fit / match rings regardless of score. This is also the product's logo color — brand and "good" are intentionally the same hue.
-- **Confident Green, Deep** (`#166534`): hover/pressed state for the primary accent. Darkens on interaction, never lightens.
-- **Confident Green, Wash** (`#f0fdf4`): background tint behind confirmed/positive badges and callouts.
+- **Zest** (#DCE83C): the one call-to-action color. Every primary button and the "best fit" badge use it, and nothing else does — its rarity is what makes it read as "go."
+
+### Secondary
+- **Iris** (#8B6EF2): Rae's body color and the dominant blob/brand color; used for the logo mark, Rae, and the leading blob on most screens.
+- **Iris Soft** (#C9BBF5): Rae's beanie, tinted card backgrounds behind budget/priority icon badges.
+
+### Tertiary
+- **Coral** (#E85B3E): the second blob color and the "attention" accent — used for warm counterpoints (a corner blob, a commute icon badge), never for errors.
+- **Signal Blue** (#2F58F0): hand-drawn accents — underlines, asterisks, sparks — plus the transit/commute icon badge and links.
 
 ### Neutral
-- **Near-Black Ink** (`#171717`): body text, headings.
-- **Paper White** (`#ffffff`): page and card background.
-- **Border Neutral** (`#d1d5db`): all default borders — cards, inputs, dividers, unselected chips/pills.
-- **Muted Gray** (`#6b7280`): secondary text — labels, metadata, timestamps, helper copy.
-
-### Functional (genuine warnings only — never decorative, never reused for "good")
-- **Confidence Medium** (`#b45309` on `#fffbeb`): medium-confidence data badges; also flags a field the user should double-check.
-- **Confidence Low** (`#b91c1c` on `#fef2f2`): low-confidence data badges.
-- **Cost Source — Listed** (`#2a78d6`): chart/legend color for rent figures taken directly from the listing.
-- **Cost Source — Included** (`#1baf7a`): chart/legend color for costs already bundled into rent.
-- **Cost Source — Estimated** (`#eda100`): chart/legend color for modeled/estimated costs.
-- **Cost Source — Based on Needs** (`#4a3aa7`): chart/legend color for costs derived from the renter's stated profile.
-- **Chart Neutral Line** (`#898781`): non-data structural marks in charts and maps — radar-chart gridlines, the dashed straight-line commute connector on the lifestyle map. Never a data value itself, only the scaffolding around one.
+- **Cream** (#FAF5E9): page background.
+- **Cream Raised** (#FFFFFF): card and input surfaces, always paired with an ink border so they read as "raised," not just "whiter."
+- **Ink** (#15161B): all text, all outlines. Never a lighter gray substitute — secondary text uses Ink at reduced opacity (65%) instead of switching to gray, so it stays warm rather than going cold/corporate.
 
 ### Named Rules
-**The One Accent Rule.** Confident Green is the only color that means "act here," "you are here," or "this is good." It never appears as a background fill for merely informational content, and no other hue is ever used for a CTA, a selected/current state, or a positive outcome.
+**The Blob Rule.** Each screen carries a dominant corner blob and one or two secondary blobs at lower opacity (~0.3–0.5), placed on different corners so they read as an ambient frame rather than competing centers. Denser, content-heavy screens (results, profile) get a third, quieter accent blob; simpler screens keep to two. The remaining palette colors appear only as small badges, underlines, or icons. A screen with several blobs at equal weight/opacity, or blobs stacked in the same corner, has not chosen a lead.
 
-**The No-Traffic-Light Rule.** A fit or match score is never color-coded red/amber/green by value — every score ring and match badge stays the single Confident Green, with the distinction ("Fair match" vs. "Excellent match") carried entirely in text. A renter comparing homes they already chose should never feel their own shortlist is being graded red.
+**No clipped blobs.** `Blob` is always a child of the page's outer `relative min-h-screen overflow-hidden` `<main>`, never of an inner `max-w-*` wrapper — clipping a blob's bleed against a narrow centered column (instead of the full-width page) cuts it off with a hard, unintentional edge. Put `max-w-*`/padding on a `relative` div nested inside `<main>`, alongside the content, not on `<main>` itself.
 
-**The Function-Not-Fashion Rule.** Confidence-medium/low warnings and cost-source colors exist to encode meaning (data quality, cost origin), not to decorate. They keep their exact hues everywhere they appear so a renter can learn the code once and reuse it across the whole comparison, and they never borrow the brand/positive green.
+**The No-Gray Rule.** Never reach for Tailwind gray for text or borders. Secondary text is Ink/65%; borders are Ink at full opacity, thin (1–2px) or none.
 
 ## Typography
 
-**Body Font:** Arial, Helvetica, sans-serif (system fallback stack — this is the actually-rendered font; Geist Sans/Mono are loaded via `next/font` but currently unused, see Do's and Don'ts).
+**Display Font:** Baloo 2 (with system rounded fallback)
+**Body Font:** Inter (with system sans fallback)
 
-**Character:** Plain, legible, and unpretentious — the typography of a notebook, not a marketing page. It gets out of the way so cost figures, addresses, and fit scores read fast under decision pressure.
+**Character:** Baloo 2's rounded terminals echo the blob shapes and Rae's silhouette, so headlines feel drawn from the same hand as the illustration system rather than dropped on top of it. Inter stays out of the way for body copy, data rows, and form fields, where legibility matters more than personality.
 
 ### Hierarchy
-- **Title** (semibold, `text-lg`–`text-2xl`): page and card headings ("Import Your Properties," a property's address card).
-- **Body** (regular, `text-sm`–`text-base`): the bulk of copy — descriptions, form values, chat messages.
-- **Label** (medium, `text-xs`, uppercase, `tracking-wide`): section eyebrows ("Cost Reality," "Priority Fit," "Before Applying, Confirm").
-- **Numeric emphasis** (bold, `text-2xl`+): the few numbers a renter needs to see first — a fit score, a step number.
+- **Display** (800, clamp(2rem, 5vw, 3rem), 1.02): page-level headline per screen ("Your Priority Profile", "What's your max rent?"). Always paired with a hand-drawn underline accent under the last word or phrase.
+- **Title** (700, 1.125rem, 1.3): card and section headers (property names, question labels inside results rows).
+- **Body** (400, 1rem, 1.5, measure 60–70ch): supporting copy, Rae's speech-bubble lines.
+- **Label** (700, 0.75rem, letterspacing 0.02em, uppercase where used for step counters only): progress indicators ("3 of 7"), badges.
+
+### Named Rules
+**The One Headline Rule.** Exactly one Display-size headline per screen. Everything else steps down at least two levels — no competing large numerals outside the results table.
 
 ## Layout
 
-Every page uses a constrained single-column reading measure, not a dashboard grid: `max-w-2xl`–`max-w-3xl` for form/profile/chat flows, wider containers only on the results page where side-by-side property comparison needs the room. Standard page padding is `px-6 py-10` (24px horizontal, 40px vertical); the landing page alone uses more vertical breathing room (`py-16`).
-
-Internal rhythm runs on an 8px-derived scale: tight groups use `gap-2`–`gap-3` (8–12px), card sections stack with `gap-4` (16px), major page sections separate with `mb-6` (24px). Cards use `p-4`–`p-5` (16–20px) internal padding.
-
-A persistent step nav (`StepNav`) tracks progress across the multi-step flow (import → chat → profile → results), always anchored above the page title.
+Single-column, centered content column (max-width ~640px for wizard/profile screens, ~1024px for results) sitting on a full-bleed cream canvas with blobs pinned to the four corners via fixed/absolute positioning behind a content z-index. Wizard and profile screens are designed to fit one viewport without scrolling on desktop; body copy and chip lists may wrap on mobile before scrolling is needed. Results uses a wider grid (results table / card columns) because comparing 2–3 properties side by side is the one place density wins. Spacing rhythm: generous section gaps (32–56px), tight internal card padding (16–20px), always more space above a heading than below it.
 
 ## Elevation & Depth
 
-Flat at rest: no shadows appear anywhere in the current implementation. Depth, where it exists at all, is conveyed entirely through a 1px `border-neutral` line and background color, not through simulated lighting.
+RentLens is flat with one deliberate exception: a hard-edged "sticker" offset shadow (no blur) on primary buttons, the active/selected card in a comparison, and Rae's speech bubble. Everything else sits flush on the page with only its ink border for separation.
 
-This is inherited from an unstyled MVP, not a confirmed design invariant — the system is open to a future pass introducing a single, restrained elevation step (a soft ambient lift) triggered only on hover/focus of interactive elements (buttons, cards that act as links), never present at rest. Until that pass happens, treat the current flat baseline as the default and do not add shadows speculatively.
+### Shadow Vocabulary
+- **Sticker** (`box-shadow: 4px 4px 0 #15161B`): primary buttons, the highlighted "best fit" result card, speech bubbles. Shifts to `2px 2px 0` on press for a tactile "pushed in" feel.
+
+### Named Rules
+**The Hard Shadow Only Rule.** No soft/blurred shadows anywhere in the system. If something needs to lift, it gets the sticker shadow or nothing.
 
 ## Shapes
 
-Corner radius scales with the size and role of the surface, forming a deliberate three-step system:
-- **Inputs** (`rounded`, 4px): text fields, number fields — the tightest radius, reflecting their small, dense role.
-- **Controls** (`rounded-lg`, 8px): buttons.
-- **Surfaces** (`rounded-xl`, 12px): cards, panels, comparison tiles — the roomiest radius, reserved for containers.
-- **Pills** (`rounded-full`): chips, step-nav badges, confidence tags — anything representing a discrete, selectable, or status token.
-
-Borders are uniformly 1px, `border-neutral`, with no double borders or heavier weights; emphasis comes from fill color (green, confidence colors) rather than border weight.
-
-### Named Rules
-**The Radius-Signals-Role Rule.** A surface's corner radius alone tells you what kind of element it is: sharp for input, medium for action, round for container, full for status/selection token. Never mix radii within the same role.
+Two registers only: **fully rounded pills** (999px) for every button and chip, and **large rounded rectangles** (16–24px radius) for cards, inputs, and the speech bubble. No sharp corners except inside data tables (results rows), which stay rectilinear for scanability. Every card, button, and chip carries a 2px ink border — flat fills without a border don't belong in this system except the cream page background itself and full-bleed blob shapes.
 
 ## Components
 
 ### Buttons
-- **Shape:** `rounded-lg` (8px).
-- **Primary:** Confident Green (`#15803d`) background, white text, `10px 16px` padding for in-flow actions, `12px 24px` for the landing page's hero CTA. Replaces the incumbent black primary button.
-- **Hover:** darkens to `#166534`; no shadow or scale change.
-- **Secondary/Ghost:** white background, `border-neutral` border, `text-ink`; hover fills `bg-gray-50`. Used for lower-emphasis actions ("View a Sample Comparison," "Remove").
-- **Disabled:** `opacity-40`–`opacity-50`, no other treatment change.
+- **Shape:** full pill (999px radius), 2px ink border always.
+- **Primary:** Zest fill, ink text, bold, sticker shadow, uppercase or title-case per context; shadow compresses on press.
+- **Secondary/Ghost:** cream-raised (white) fill or transparent, ink text, ink border, no shadow — used for "Back," secondary actions.
+- **Skip links:** plain underlined ink text at reduced opacity, never styled as a button — skipping should feel low-friction, not like a competing CTA.
 
-### Chips & Pills
-- **Style:** `rounded-full`, 1px border, `text-xs`–`text-sm`, `px-3 py-1.5` (chip) or `px-2.5 py-1` (step-nav badge).
-- **Selected/Current:** Confident Green background, white text, green border — replaces the incumbent black fill.
-- **Unselected but reachable:** `border-neutral`, `text-ink`, transparent fill.
-- **Unreachable/disabled:** lighter gray border and text (`border-gray-200`, `text-gray-300`).
+### Chips (multiple-choice answers, tags)
+- **Style:** pill, cream-raised background, ink border, ink text at rest.
+- **Selected:** Zest fill, ink border, ink text, no shadow (shadow is reserved for primary CTAs).
 
-### Score / Match Rings
-- **Style:** circular ring or badge, Confident Green stroke/fill regardless of score value (see The No-Traffic-Light Rule); the numeric score in bold `ink`, the qualitative label ("Fair match," "Excellent match") in `muted` text beside or below it.
-- **Never:** color-shift the ring toward amber/red for a lower score — that reads as a grade, not a comparison aid.
-
-### Cards / Panels
-- **Corner Style:** `rounded-xl` (12px).
-- **Background:** Paper White.
-- **Border:** 1px `border-neutral`; a card representing a confirmed state may add an inset `border-t` divider rather than a second outer border.
-- **Shadow Strategy:** none at rest (see Elevation & Depth).
-- **Internal Padding:** `16px`–`20px` (`p-4`/`p-5`).
+### Cards / Containers
+- **Corner style:** 16–24px radius.
+- **Background:** cream-raised (white) on the cream page ground.
+- **Border:** 2px ink, always.
+- **Shadow:** none at rest; sticker shadow only for the emphasized/"best fit" card in a set.
+- **Internal padding:** 20px standard, 16px for compact rows.
 
 ### Inputs / Fields
-- **Style:** 1px `border-neutral`, `rounded` (4px), `px-2 py-1`, full width within its label.
-- **Missing/needs-attention:** border and background shift to the Confidence Medium pair (`border-amber-400`, `bg-amber-50`) rather than a generic error color — reinforcing that this is "we couldn't find this," not "you made a mistake."
-- **Checkboxes:** native, unstyled, inline with their label text.
+- **Style:** cream-raised background, 2px ink border, 16px radius, generous padding (12–14px).
+- **Focus:** border shifts to Signal Blue, no glow/ring — the color change alone signals focus.
 
-### Navigation
-- **Header:** flat white bar, 1px bottom border, wordmark left, secondary links (`text-sm`, `text-gray-500`, underline on hover) right.
-- **Step Nav:** horizontal pill sequence (see Chips & Pills) with plain-text Back/Next links (`text-sm`, `text-gray-500`) flanking it; unreachable steps are visually present but muted, never hidden — the renter always sees the whole path ahead.
+### Icon badges (data-row leading icons: cost, commute, quiet, laundry, etc.)
+- **Style:** filled circle (32–36px) in one of Zest/Iris/Coral/Signal per dimension, a simple 2-color line icon inside, no border on the badge itself.
+
+### Progress indicator
+- **Style:** "N of M" label in Ink at 65%, paired with a thin pill track (Cream Raised, ink border) filled with Signal Blue up to current progress. Appears top-center on every wizard screen.
+
+### Rae (signature component)
+**Placeholder notice:** Rae's final illustration is not resolved yet — repeated attempts at a blob/mascot shape did not land, so `components/Rae.jsx` currently renders a plain rounded square (Iris fill, ink border) with two dot eyes and a mouth curve, on purpose, rather than a half-finished creature. Treat this as an explicit placeholder to replace with real character art (illustrator pass or a chosen reference), not as the committed design. Rae sits beside a speech-bubble (cream-raised, ink border, sticker shadow, small tail pointing at Rae) that carries the screen's one-line narration. Rae appears once per screen, top-left of the content column; it never appears twice on the same viewport.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** use Confident Green (`#15803d`) for every primary button, current-step badge, selected chip, and positive/confirmed state — it is the only element allowed to signal "this is the next action" or "this is good."
-- **Do** keep every match/fit score ring the same green regardless of value; carry quality distinctions in text, not color (The No-Traffic-Light Rule).
-- **Do** keep confidence-warning and cost-source colors exactly as specified everywhere they appear; they're a legend the renter learns once.
-- **Do** scale radius by role: 4px inputs, 8px buttons, 12px cards, full pills.
-- **Do** use the amber confidence-medium treatment (not a generic red error state) for "we couldn't find this field" — it's a data gap, not a user mistake.
+- **Do** give every screen a dominant blob plus one or two secondary blobs on other corners (The Blob Rule), and keep them on `<main>` so they don't clip against a narrow content column.
+- **Do** use the sticker shadow only for primary CTAs, the emphasized comparison card, and Rae's speech bubble.
+- **Do** keep secondary text as Ink/65%, never gray.
+- **Do** pair every Display headline with a hand-drawn underline accent.
 
 ### Don't:
-- **Don't** use pure black (`#000000`/`#171717`) as an accent or CTA color going forward — it's reserved for ink (text) only. Confident Green is the sole accent.
-- **Don't** color-code a fit/match score red-amber-green by value — every score stays Confident Green; this product doesn't grade a renter's own shortlist.
-- **Don't** add shadows or elevation at rest. If a future pass adds depth, it appears only on hover/focus, never ambiently.
-- **Don't** repurpose the confidence-warning or cost-source colors for anything decorative or brand-related — they must stay legible as data, not style.
-- **Don't** expand navigation to Dashboard/Shortlist/Research or add photo-rich cards on the strength of reference mockups alone — those are UX pattern ideas for future surfaces, not an approved scope change; confirm before building them.
-- **Don't** ship new UI assuming Geist is the live body font — `globals.css` currently hard-sets `Arial, Helvetica, sans-serif` on `body`, overriding the loaded `next/font` Geist variables. Treat this as an open inconsistency to resolve deliberately (wire up Geist, or drop the unused font load), not a font to build against silently.
+- **Don't** use soft/blurred box-shadows anywhere.
+- **Don't** let a blob shape overlap or reduce contrast under readable text.
+- **Don't** style the "skip" action as a button — it must always read as lower-commitment than the primary action.
+- **Don't** show Rae more than once per viewport, and never let her speech bubble get longer than ~2 short sentences.

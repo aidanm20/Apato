@@ -1,30 +1,48 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --color-ink: #15161b;
+  --color-cream: #faf5e9;
+  --color-cream-raised: #ffffff;
+  --color-zest: #dce83c;
+  --color-iris: #8b6ef2;
+  --color-iris-soft: #c9bbf5;
+  --color-coral: #e85b3e;
+  --color-signal: #2f58f0;
+  --color-moss: #4c8c3c;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-ink: var(--color-ink);
+  --color-cream: var(--color-cream);
+  --color-cream-raised: var(--color-cream-raised);
+  --color-zest: var(--color-zest);
+  --color-iris: var(--color-iris);
+  --color-iris-soft: var(--color-iris-soft);
+  --color-coral: var(--color-coral);
+  --color-signal: var(--color-signal);
+  --color-moss: var(--color-moss);
+  --font-display: var(--font-baloo), "Segoe UI Rounded", sans-serif;
+  --font-sans: var(--font-inter), "Segoe UI", sans-serif;
+  --shadow-sticker: 4px 4px 0 var(--color-ink);
+  --shadow-sticker-sm: 2px 2px 0 var(--color-ink);
+}
+
+body {
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
 }
 
 /*
- * Dark mode is intentionally not auto-enabled: components throughout this app
- * use explicit light-surface Tailwind colors (bg-amber-50, bg-gray-100, chart
- * colors, etc.) without dark-mode variants, so auto-switching via
- * prefers-color-scheme produced repeated low-contrast text-on-light-background
- * bugs. Revisit as a deliberate design pass, not a blanket media query.
+ * Dark mode is intentionally not auto-enabled: the RentLens world is a fixed
+ * cream-paper illustrated system, not a light/dark pair. Revisit only as a
+ * deliberate second-theme design pass.
  */
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
 
 @keyframes fade-in {
   from {
@@ -37,8 +55,37 @@ body {
   }
 }
 
+@keyframes rl-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.rl-underline {
+  position: relative;
+  display: inline-block;
+}
+
+.rl-underline::after {
+  content: "";
+  position: absolute;
+  left: 0.05em;
+  right: 0.05em;
+  bottom: -0.08em;
+  height: 0.16em;
+  background: var(--color-signal);
+  border-radius: 999px;
+  transform: rotate(-1deg);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  [class*="animate-[fade-in"] {
+  [class*="animate-[fade-in"],
+  .rl-animate-in {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;

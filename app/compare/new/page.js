@@ -1,14 +1,142 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import AddPropertyForm from '@/components/AddPropertyForm';
 import PropertyEditor from '@/components/PropertyEditor';
 import StepNav from '@/components/StepNav';
+import RaeSays from '@/components/RaeSays';
+import RLButton from '@/components/RLButton';
+import Blob from '@/components/Blob';
+import IconBadge from '@/components/IconBadge';
 import { furthestStepIndex } from '@/lib/steps';
 
+const TASK_CHOICES = [
+  {
+    key: 'explore',
+    icon: 'match',
+    color: 'signal',
+    title: 'Find apartments',
+    body: 'Start with what matters to you and see suitable options from tracked inventory.',
+    comingSoon: true,
+  },
+  {
+    key: 'compare',
+    icon: 'home',
+    color: 'iris',
+    title: 'Compare my listings',
+    body: 'Add two or three listings you’ve already found and put them side by side.',
+    mode: 'compare',
+  },
+  {
+    key: 'single',
+    icon: 'heart',
+    color: 'coral',
+    title: 'Review my top choice',
+    body: 'Check one place before you commit, without adding alternatives.',
+    mode: 'single',
+  },
+];
+
 export default function NewComparisonPage() {
+  return (
+    <Suspense fallback={null}>
+      <NewComparisonPageInner />
+    </Suspense>
+  );
+}
+
+function NewComparisonPageInner() {
+  const searchParams = useSearchParams();
+  const mode = searchParams.get('mode') === 'single' ? 'single' : searchParams.get('mode') === 'compare' ? 'compare' : null;
+  const existingId = searchParams.get('caseId');
+
+  if (!mode) {
+    return <TaskChoiceScreen />;
+  }
+
+  // Reopening an existing Rental Case to add another listing (from the results
+  // page's ADD ANOTHER LISTING action) always behaves as compare mode — the
+  // workspace switches from single-listing to comparison state without
+  // creating a different case (per the "one workspace" product model).
+  return <ImportFlow mode={existingId ? 'compare' : mode} existingId={existingId} />;
+}
+
+function TaskChoiceScreen() {
   const router = useRouter();
+
+  function handleChoice(choice) {
+    // "Explore listing options" isn't built yet (needs a recommendation engine
+    // against tracked inventory) — route into the same manual-import flow as
+    // "a few listings to compare" rather than a dead end.
+    const mode = choice.mode ?? 'compare';
+    router.push(`/compare/new?mode=${mode}`);
+  }
+
+  return (
+    <main className="relative min-h-screen px-6 py-10 overflow-hidden">
+      <Blob position="top-right" color="iris" size={340} opacity={0.7} />
+      <Blob position="bottom-left" color="zest" size={320} shape={1} opacity={0.55} />
+
+      <div className="relative max-w-2xl mx-auto text-center">
+        <div className="inline-block mb-6 text-left">
+          <RaeSays>Let&rsquo;s start where you are.</RaeSays>
+        </div>
+        <h1 className="font-display font-extrabold text-3xl md:text-4xl mb-8">
+          What are you here to <span className="rl-underline">do?</span>
+        </h1>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
+          {TASK_CHOICES.map((choice) => (
+            <button
+              key={choice.key}
+              type="button"
+              onClick={() => handleChoice(choice)}
+              className="relative bg-cream-raised border-2 border-ink rounded-2xl p-5 text-left hover:-translate-y-0.5 hover:shadow-[var(--shadow-sticker-sm)] transition-all"
+            >
+              {choice.comingSoon && (
+                <span className="absolute top-3 right-3 text-[10px] font-bold uppercase tracking-wide text-ink/60 border-2 border-ink rounded-full px-2 py-0.5 bg-cream">
+                  Soon
+                </span>
+              )}
+              <IconBadge icon={choice.icon} color={choice.color} />
+              <p className="font-display font-bold text-base mt-3 mb-1">{choice.title}</p>
+              <p className="text-sm text-ink/70">{choice.body}</p>
+            </button>
+          ))}
+        </div>
+
+        <Link href="/account" className="inline-block mt-8 text-sm font-semibold text-signal hover:underline">
+          I already have a Rental Case
+        </Link>
+      </div>
+    </main>
+  );
+}
+
+const MODE_COPY = {
+  compare: {
+    title: 'Import Your Properties',
+    intro: 'Add up to three properties you’ve already found. Confirm each one is correct before continuing.',
+    emptyHint: 'Paste a listing link, pick a tracked listing, or enter details manually to add your first property.',
+    max: 3,
+    min: 2,
+    belowMinHint: ' — add at least 2 to compare',
+  },
+  single: {
+    title: 'Add the Apartment You Have in Mind',
+    intro: 'Add the listing you’re considering. Confirm it’s correct before continuing.',
+    emptyHint: 'Paste a listing link, pick a tracked listing, or enter details manually to add the apartment.',
+    max: 1,
+    min: 1,
+    belowMinHint: ' — add the apartment to continue',
+  },
+};
+
+function ImportFlow({ mode, existingId }) {
+  const router = useRouter();
+  const copy = MODE_COPY[mode];
   const [comparisonId, setComparisonId] = useState(null);
   const [properties, setProperties] = useState([]);
   const [initError, setInitError] = useState('');
@@ -18,6 +146,18 @@ export default function NewComparisonPage() {
     if (createdRef.current) return;
     createdRef.current = true;
 
+    if (existingId) {
+      fetch(`/api/comparisons/${existingId}`)
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.error) throw new Error(data.error);
+          setComparisonId(data.comparison.id);
+          setProperties(data.properties ?? []);
+        })
+        .catch((err) => setInitError(err.message));
+      return;
+    }
+
     fetch('/api/comparisons', { method: 'POST' })
       .then((r) => r.json())
       .then((data) => {
@@ -25,7 +165,7 @@ export default function NewComparisonPage() {
         setComparisonId(data.comparison.id);
       })
       .catch((err) => setInitError(err.message));
-  }, []);
+  }, [existingId]);
 
   function handleAdded(property) {
     setProperties((prev) => [...prev, property]);
@@ -49,13 +189,13 @@ export default function NewComparisonPage() {
   }
 
   const canContinue =
-    properties.length >= 2 && properties.every((p) => p.user_confirmed);
+    properties.length >= copy.min && properties.every((p) => p.user_confirmed);
 
   if (initError) {
     return (
       <main className="min-h-screen px-6 py-10 max-w-3xl mx-auto">
-        <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
-          Couldn&rsquo;t start a comparison: {initError}
+        <p className="text-sm text-ink bg-coral/15 border-2 border-coral rounded-2xl px-4 py-3">
+          Couldn&rsquo;t start a Rental Case: {initError}
         </p>
       </main>
     );
@@ -65,19 +205,18 @@ export default function NewComparisonPage() {
   const needsConfirmation = properties.length > 0 && confirmedCount < properties.length;
 
   return (
-    <main className="min-h-screen px-6 py-10 max-w-3xl mx-auto">
+    <main className="relative min-h-screen overflow-hidden">
+      <Blob position="top-right" color="coral" size={300} opacity={0.5} />
+      <Blob position="bottom-left" color="iris" size={260} shape={1} opacity={0.45} />
+      <div className="relative px-6 py-10 max-w-3xl mx-auto">
       {comparisonId && <StepNav comparisonId={comparisonId} currentIndex={0} furthestIndex={furthestStepIndex('draft')} />}
 
-      <h1 className="text-2xl font-bold mb-1">Import Your Properties</h1>
-      <p className="text-gray-600 mb-6">
-        Add up to three properties you&rsquo;ve already found. Confirm each one is correct before continuing.
-      </p>
+      <h1 className="font-display font-extrabold text-2xl mb-1">{copy.title}</h1>
+      <p className="text-ink/70 mb-6">{copy.intro}</p>
 
       {properties.length === 0 && (
-        <div className="border border-dashed border-gray-300 rounded-xl p-6 mb-6 text-center">
-          <p className="text-sm text-gray-600">
-            Paste a listing link, pick a tracked listing, or enter details manually to add your first property.
-          </p>
+        <div className="border-2 border-dashed border-ink/40 rounded-2xl p-6 mb-6 text-center">
+          <p className="text-sm text-ink/70">{copy.emptyHint}</p>
         </div>
       )}
 
@@ -93,24 +232,21 @@ export default function NewComparisonPage() {
         ))}
       </div>
 
-      {comparisonId && properties.length < 3 && (
+      {comparisonId && properties.length < copy.max && (
         <div className="mb-6">
           <AddPropertyForm comparisonId={comparisonId} onAdded={handleAdded} />
         </div>
       )}
 
       <div className="flex items-center gap-4">
-        <button
-          disabled={!canContinue}
-          onClick={() => router.push(`/compare/${comparisonId}`)}
-          className="bg-green-700 text-white px-6 py-3 rounded-lg font-medium hover:bg-green-800 disabled:opacity-40"
-        >
+        <RLButton disabled={!canContinue} onClick={() => router.push(`/compare/${comparisonId}`)}>
           Continue
-        </button>
-        <p className="text-sm text-gray-500">
-          {properties.length}/3 added
-          {needsConfirmation ? ' — confirm each one to continue' : properties.length < 2 ? ' — add at least 2 to compare' : ''}
+        </RLButton>
+        <p className="text-sm text-ink/60">
+          {properties.length}/{copy.max} added
+          {needsConfirmation ? ' — confirm each one to continue' : properties.length < copy.min ? copy.belowMinHint : ''}
         </p>
+      </div>
       </div>
     </main>
   );

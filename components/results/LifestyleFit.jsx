@@ -1,31 +1,25 @@
 import MapView from './LifestyleMap';
-import LifestyleProximity from './LifestyleProximity';
+import IconBadge from '@/components/IconBadge';
 
-// Shared by this file's proximity chart and PropertyCard's (removed) old
-// per-property lifestyle text — kept exported since LifestyleProximity still
-// needs it to bucket raw amenity rows by category.
-export function groupByCategory(rows) {
-  const map = {};
-  for (const row of rows ?? []) (map[row.category] ??= []).push(row);
-  return map;
-}
-
-// Comparison-wide lifestyle section: the map (commute lines, amenity pins)
-// and the walk-distance chart both only make sense overlaid across all
-// properties at once, so both stay page-level.
-export default function LifestyleFit({ properties, profile, amenitiesByPropertyId, commuteByPropertyId }) {
+// Comparison-wide lifestyle section: the map (commute lines, amenity pins),
+// overlaid across all properties at once.
+export default function LifestyleFit({ comparisonId, properties, profile, commuteByPropertyId }) {
   return (
-    <section>
-      <h2 className="text-lg font-semibold mb-1">Lifestyle &amp; Commute</h2>
-      <p className="text-sm text-gray-500 mb-4">
+    <section className="bg-cream-raised border-2 border-ink rounded-2xl p-5">
+      <div className="flex items-center gap-2.5 mb-1">
+        <IconBadge icon="transit" color="coral" size={30} />
+        <h2 className="font-display font-bold text-lg">Lifestyle &amp; Commute</h2>
+      </div>
+      <p className="text-sm text-ink/60 mb-4">
         How each property sits relative to where you need to be, and what&rsquo;s actually nearby.
       </p>
 
-      <div className="mb-6">
-        <MapView properties={properties} profile={profile} commuteByPropertyId={commuteByPropertyId} />
-      </div>
-
-      <LifestyleProximity properties={properties} profile={profile} amenitiesByPropertyId={amenitiesByPropertyId} />
+      <MapView
+        comparisonId={comparisonId}
+        properties={properties}
+        profile={profile}
+        commuteByPropertyId={commuteByPropertyId}
+      />
     </section>
   );
 }

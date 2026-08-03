@@ -24,9 +24,9 @@ export default function ComparePanel({ listings }) {
     <div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
         {listings.map((l) => (
-          <div key={l.id} className="border rounded-lg p-4">
-            <p className="font-semibold">{l.address_full}</p>
-            <p className="text-sm text-gray-500">{l.broker_name ?? 'Unknown broker'}</p>
+          <div key={l.id} className="border-2 border-ink rounded-2xl bg-cream-raised p-4">
+            <p className="font-bold">{l.address_full}</p>
+            <p className="text-sm text-ink/60">{l.broker_name ?? 'Unknown broker'}</p>
             <ul className="mt-2 text-sm">
               {l.units.map((u, i) => (
                 <li key={i}>
@@ -41,13 +41,13 @@ export default function ComparePanel({ listings }) {
       <button
         onClick={handleCompare}
         disabled={loading}
-        className="bg-black text-white px-4 py-2 rounded-lg"
+        className="bg-zest text-ink border-2 border-ink font-bold px-4 py-2 rounded-full disabled:opacity-40"
       >
         {loading ? 'Thinking...' : 'Compare with AI'}
       </button>
 
       {summary && (
-        <div className="mt-6 p-4 bg-gray-100 text-gray-700 rounded-lg whitespace-pre-wrap">
+        <div className="mt-6 p-4 bg-cream text-ink/80 rounded-lg whitespace-pre-wrap">
           {summary}
         </div>
       )}

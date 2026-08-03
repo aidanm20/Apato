@@ -1,10 +1,12 @@
-import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { notFound } from 'next/navigation';
 import { authorizeComparison } from '@/lib/authorizeComparison';
 import StepNav from '@/components/StepNav';
+import RLButton from '@/components/RLButton';
+import Blob from '@/components/Blob';
 import { furthestStepIndex } from '@/lib/steps';
 import { PROPERTY_COLOR } from '@/lib/chartColors';
+import CaseStatus from '@/components/CaseStatus';
 
 const STATUS_CTA = {
   draft: { href: (id) => `/compare/${id}/chat`, label: 'Start the Conversation' },
@@ -32,50 +34,55 @@ export default async function ComparisonOverviewPage({ params }) {
     .order('position');
 
   const cta = STATUS_CTA[comparison.status] ?? STATUS_CTA.draft;
+  const propertyCount = (properties ?? []).length;
+  const isSingle = propertyCount === 1;
 
   return (
-    <main className="min-h-screen px-6 py-10 max-w-3xl mx-auto">
+    <main className="relative min-h-screen overflow-hidden">
+      <Blob position="top-right" color="signal" size={300} opacity={0.5} />
+      <Blob position="bottom-left" color="zest" size={260} shape={1} opacity={0.45} />
+      <div className="relative px-6 py-10 max-w-3xl mx-auto">
       <StepNav comparisonId={id} currentIndex={0} furthestIndex={furthestStepIndex(comparison.status)} />
-      <h1 className="text-2xl font-bold mb-1">Properties Imported</h1>
-      <p className="text-gray-600 mb-8">
-        Next, the AI compares these properties and asks only the questions that could
-        change your decision.
+      <div className="flex items-start justify-between gap-4 flex-wrap mb-1">
+        <h1 className="font-display font-extrabold text-2xl">{isSingle ? 'Listing Imported' : 'Properties Imported'}</h1>
+        <CaseStatus comparisonId={id} status={comparison.case_status} />
+      </div>
+      <p className="text-ink/70 mb-8">
+        {isSingle
+          ? 'Next, a few quick questions build your priorities, then we evaluate this listing against them.'
+          : 'Next, a few quick questions build your priorities, then we compare these properties against them.'}
       </p>
 
       {(properties ?? []).length === 0 ? (
-        <div className="border border-dashed border-gray-300 rounded-xl p-6 mb-8 text-center">
-          <p className="text-sm text-gray-600">No properties were imported for this comparison.</p>
+        <div className="border-2 border-dashed border-ink/40 rounded-2xl p-6 mb-8 text-center">
+          <p className="text-sm text-ink/70">No listings were imported for this Rental Case yet.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
           {(properties ?? []).map((p, i) => (
-            <div key={p.id} className="border border-gray-300 rounded-xl p-4 bg-white">
+            <div key={p.id} className="border-2 border-ink rounded-2xl p-4 bg-cream-raised">
               <div className="flex items-center gap-2 mb-1.5">
                 <span
-                  className="shrink-0 w-5 h-5 rounded-full text-white text-xs font-semibold flex items-center justify-center"
+                  className="shrink-0 w-5 h-5 rounded-full text-white text-xs font-bold flex items-center justify-center border-2 border-ink"
                   style={{ backgroundColor: PROPERTY_COLOR[i % PROPERTY_COLOR.length] }}
                   aria-hidden="true"
                 >
                   {String.fromCharCode(65 + i)}
                 </span>
-                <p className="font-semibold truncate">{p.address ?? 'No address yet'}</p>
+                <p className="font-bold truncate">{p.address ?? 'No address yet'}</p>
               </div>
-              <p className="text-sm text-gray-500">
+              <p className="text-sm text-ink/70">
                 {p.rent ? `$${p.rent.toLocaleString()}/mo` : 'Rent unknown'}
                 {p.sqft ? ` · ${p.sqft} sqft` : ''}
               </p>
-              <p className="text-xs text-gray-400 mt-1">{SOURCE_LABEL[p.source] ?? p.source}</p>
+              <p className="text-xs text-ink/50 mt-1">{SOURCE_LABEL[p.source] ?? p.source}</p>
             </div>
           ))}
         </div>
       )}
 
-      <Link
-        href={cta.href(id)}
-        className="inline-block bg-green-700 text-white px-6 py-3 rounded-lg font-medium hover:bg-green-800"
-      >
-        {cta.label}
-      </Link>
+      <RLButton href={cta.href(id)} size="lg">{cta.label}</RLButton>
+      </div>
     </main>
   );
 }

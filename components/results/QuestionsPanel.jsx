@@ -37,20 +37,20 @@ export function QuestionRow({ comparisonId, question, onAnswered }) {
 
   if (question.status === 'answered') {
     return (
-      <div className="text-sm py-2 border-b last:border-b-0">
-        <p className="text-gray-500 line-through">{question.question_text}</p>
-        <p className="text-green-700 text-xs mt-0.5">Answer: {question.answer_text}</p>
+      <div className="text-sm py-2 border-b-2 border-ink/15 last:border-b-0">
+        <p className="text-ink/60 line-through">{question.question_text}</p>
+        <p className="text-moss text-xs font-semibold mt-0.5">Answer: {question.answer_text}</p>
       </div>
     );
   }
 
   return (
-    <div className="text-sm py-2 border-b last:border-b-0">
+    <div className="text-sm py-2 border-b-2 border-ink/15 last:border-b-0">
       <div className="flex items-start justify-between gap-2">
         <p>{question.question_text}</p>
         <div className="flex gap-2 flex-shrink-0">
-          <button onClick={handleCopy} className="text-xs text-gray-500 hover:underline">Copy</button>
-          <button onClick={() => setAnswering((a) => !a)} className="text-xs text-gray-500 hover:underline">
+          <button onClick={handleCopy} className="text-xs font-semibold text-ink/60 hover:underline">Copy</button>
+          <button onClick={() => setAnswering((a) => !a)} className="text-xs font-semibold text-ink/60 hover:underline">
             {answering ? 'Cancel' : 'Answer'}
           </button>
         </div>
@@ -58,7 +58,7 @@ export function QuestionRow({ comparisonId, question, onAnswered }) {
       {answering && (
         <div className="mt-2 flex gap-2">
           <input
-            className="flex-1 border border-gray-300 rounded px-2 py-1 text-xs"
+            className="flex-1 border-2 border-ink bg-cream-raised rounded-full px-3 py-1 text-xs focus:outline-none focus:border-signal"
             placeholder="What did the landlord/broker say?"
             value={answerText}
             onChange={(e) => setAnswerText(e.target.value)}
@@ -66,7 +66,7 @@ export function QuestionRow({ comparisonId, question, onAnswered }) {
           <button
             onClick={handleSubmitAnswer}
             disabled={busy}
-            className="bg-green-700 text-white text-xs px-3 py-1 rounded hover:bg-green-800 disabled:opacity-50"
+            className="bg-zest text-ink border-2 border-ink font-bold text-xs px-3 py-1 rounded-full hover:opacity-90 disabled:opacity-50"
           >
             {busy ? 'Saving...' : 'Save'}
           </button>
@@ -99,7 +99,7 @@ export function AddQuestion({ comparisonId, propertyId, onAdded }) {
 
   if (!open) {
     return (
-      <button onClick={() => setOpen(true)} className="text-xs text-gray-500 hover:underline mt-2">
+      <button onClick={() => setOpen(true)} className="text-xs font-semibold text-ink/60 hover:underline mt-2">
         + Add your own question
       </button>
     );
@@ -108,12 +108,12 @@ export function AddQuestion({ comparisonId, propertyId, onAdded }) {
   return (
     <div className="mt-2 flex gap-2">
       <input
-        className="flex-1 border border-gray-300 rounded px-2 py-1 text-xs"
+        className="flex-1 border-2 border-ink bg-cream-raised rounded-full px-3 py-1 text-xs focus:outline-none focus:border-signal"
         placeholder="Your question"
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
-      <button onClick={handleAdd} disabled={busy} className="bg-green-700 text-white text-xs px-3 py-1 rounded hover:bg-green-800 disabled:opacity-50">
+      <button onClick={handleAdd} disabled={busy} className="bg-zest text-ink border-2 border-ink font-bold text-xs px-3 py-1 rounded-full hover:opacity-90 disabled:opacity-50">
         Add
       </button>
     </div>

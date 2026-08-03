@@ -1,6 +1,11 @@
 import { evaluateMustHaves } from '@/lib/mustHaves';
 
-const ICON = { ok: '✅', warning: '⚠️', fail: '❌' };
+const STATUS_STYLE = {
+  ok: 'bg-moss text-white',
+  warning: 'bg-zest text-ink',
+  fail: 'bg-coral text-white',
+};
+const STATUS_GLYPH = { ok: '✓', warning: '!', fail: '×' };
 
 // Single-property must-have check, rendered inside a PropertyCard's detail.
 // Pass/fail against a stated hard requirement is a factual data point, not a
@@ -11,18 +16,23 @@ export default function MustHaves({ property, profile }) {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-1">
-        <p className="text-sm font-medium text-gray-900">Must-haves</p>
-        <span className="text-base" title={status}>{ICON[status]}</span>
+      <div className="flex items-center justify-between mb-1.5">
+        <p className="font-display font-bold text-ink">Must-haves</p>
+        <span
+          className={`w-5 h-5 rounded-full border-2 border-ink flex items-center justify-center text-xs font-bold ${STATUS_STYLE[status]}`}
+          title={status}
+        >
+          {STATUS_GLYPH[status]}
+        </span>
       </div>
       {fails.length === 0 && warnings.length === 0 && (
-        <p className="text-sm text-green-700">Meets your stated must-haves.</p>
+        <p className="text-sm text-moss font-semibold">Meets your stated must-haves.</p>
       )}
       {fails.map((f) => (
-        <p key={f} className="text-sm text-red-600">{f}</p>
+        <p key={f} className="text-sm text-coral font-semibold">{f}</p>
       ))}
       {warnings.map((w) => (
-        <p key={w} className="text-sm text-amber-600">{w}</p>
+        <p key={w} className="text-sm text-ink">{w}</p>
       ))}
     </div>
   );

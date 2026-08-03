@@ -1,31 +1,41 @@
-import Link from 'next/link';
 import ComparisonCard from '@/components/ComparisonCard';
+import RaeSays from '@/components/RaeSays';
+import RLButton from '@/components/RLButton';
+import Blob from '@/components/Blob';
 import { sampleComparison } from '@/lib/sampleComparison';
 
 export default function SampleComparisonPage() {
+  const winnerId = sampleComparison.properties.reduce(
+    (best, p) => (!best || p.priorityFit > best.priorityFit ? p : best),
+    null,
+  )?.id;
+
   return (
-    <main className="min-h-screen px-6 py-10 max-w-5xl mx-auto">
-      <p className="text-sm text-gray-500 mb-1">Sample comparison — static example, not your data</p>
-      <h1 className="text-2xl font-bold mb-1">{sampleComparison.name}</h1>
-      <p className="text-gray-600 mb-8">
-        This is what a comparison looks like once costs, priorities, and unresolved
-        questions are filled in. Scores reflect fit for one hypothetical renter, not
-        overall property quality.
-      </p>
+    <main className="relative min-h-screen overflow-hidden">
+      <Blob position="top-right" color="coral" size={360} opacity={0.55} />
+      <Blob position="bottom-left" color="iris" size={280} shape={1} opacity={0.4} />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-10">
-        {sampleComparison.properties.map((p) => (
-          <ComparisonCard key={p.id} property={p} />
-        ))}
-      </div>
+      <div className="relative px-6 py-10 max-w-5xl mx-auto">
+        <div className="inline-block mb-4 text-left">
+          <RaeSays>Here&rsquo;s what actually changes.</RaeSays>
+        </div>
+        <p className="text-sm font-semibold text-ink/60 mb-1">Sample comparison — static example, not your data</p>
+        <h1 className="font-display font-extrabold text-3xl mb-1">{sampleComparison.name}</h1>
+        <p className="text-ink/70 mb-8 max-w-2xl">
+          This is what a comparison looks like once costs, priorities, and unresolved
+          questions are filled in. Scores reflect fit for one hypothetical renter, not
+          overall property quality.
+        </p>
 
-      <div className="text-center">
-        <Link
-          href="/compare/new"
-          className="bg-black text-white px-6 py-3 rounded-lg font-medium hover:bg-gray-800"
-        >
-          Start Comparing My Own Properties
-        </Link>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-10 items-start">
+          {sampleComparison.properties.map((p) => (
+            <ComparisonCard key={p.id} property={p} highlight={p.id === winnerId} />
+          ))}
+        </div>
+
+        <div className="text-center">
+          <RLButton href="/compare/new" size="lg">Start Comparing My Own Properties</RLButton>
+        </div>
       </div>
     </main>
   );

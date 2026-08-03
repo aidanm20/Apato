@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import ProfileEditor from '@/components/ProfileEditor';
 import StepNav from '@/components/StepNav';
+import RaeSays from '@/components/RaeSays';
+import Blob from '@/components/Blob';
 import { furthestStepIndex } from '@/lib/steps';
 
 export default function ProfilePage() {
@@ -12,7 +14,6 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState(null);
   const [status, setStatus] = useState('conversation');
   const [loading, setLoading] = useState(true);
-  const [confirmed, setConfirmed] = useState(false);
 
   useEffect(() => {
     fetch(`/api/comparisons/${id}/profile`)
@@ -20,7 +21,6 @@ export default function ProfilePage() {
       .then((data) => {
         setProfile(data.profile);
         setStatus(data.status ?? 'conversation');
-        setConfirmed(!!data.profile?.confirmed);
         setLoading(false);
       });
   }, [id]);
@@ -34,40 +34,40 @@ export default function ProfilePage() {
     const data = await res.json();
     if (res.ok) {
       setProfile(data.profile);
-      if (payload.confirmed) setConfirmed(true);
+      if (payload.confirmed) router.push(`/compare/${id}/results`);
     }
   }
 
   if (loading) {
-    return <main className="min-h-screen px-6 py-10 max-w-2xl mx-auto text-sm text-gray-500">Loading...</main>;
+    return <main className="min-h-screen px-6 py-10 max-w-2xl mx-auto text-sm text-ink/60">Loading...</main>;
   }
 
   return (
-    <main className="min-h-screen px-6 py-10 max-w-2xl mx-auto">
-      <StepNav comparisonId={id} currentIndex={2} furthestIndex={furthestStepIndex(status)} />
-      <h1 className="text-2xl font-bold mb-1">What We Understand</h1>
-      <p className="text-gray-600 mb-6">
-        Review what the conversation told us. Fix anything that&rsquo;s off, or keep talking to
-        the AI if something&rsquo;s missing.
-      </p>
+    <main className="relative min-h-screen overflow-hidden">
+      <Blob position="top-right" color="iris" size={300} opacity={0.55} />
+      <Blob position="bottom-left" color="zest" size={260} shape={1} opacity={0.4} />
+      <Blob position="top-left" color="coral" size={200} shape={1} opacity={0.3} />
+      <div className="relative px-6 py-10 max-w-2xl mx-auto">
+        <StepNav comparisonId={id} currentIndex={2} furthestIndex={furthestStepIndex(status)} />
 
-      <ProfileEditor
-        profile={profile}
-        onSave={handleSave}
-        onKeepTalking={() => router.push(`/compare/${id}/chat`)}
-      />
-
-      {confirmed && (
-        <div className="mt-6 border border-green-700 rounded-xl p-4 bg-green-50">
-          <p className="text-sm text-green-800 mb-3">Profile confirmed. Next: generating your comparison.</p>
-          <button
-            onClick={() => router.push(`/compare/${id}`)}
-            className="bg-green-700 text-white text-sm font-medium px-4 py-2 rounded-lg hover:bg-green-800"
-          >
-            Back to Comparison
-          </button>
+        <div className="mb-6">
+          <RaeSays>Got it — here&rsquo;s your vibe.</RaeSays>
         </div>
-      )}
+
+        <h1 className="font-display font-extrabold text-3xl mb-1">
+          Your <span className="rl-underline">Priority Profile</span>
+        </h1>
+        <p className="text-ink/70 mb-6">
+          Review what the conversation told us. Fix anything that&rsquo;s off, or keep talking to
+          Rae if something&rsquo;s missing.
+        </p>
+
+        <ProfileEditor
+          profile={profile}
+          onSave={handleSave}
+          onKeepTalking={() => router.push(`/compare/${id}/chat`)}
+        />
+      </div>
     </main>
   );
 }

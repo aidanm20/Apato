@@ -1,15 +1,15 @@
 export default function Chip({ label, selected = false, onClick, disabled = false, size = 'sm' }) {
-  const sizeClasses = size === 'xs' ? 'text-xs px-3 py-1.5' : 'text-sm px-3 py-1.5';
+  const sizeClasses = size === 'xs' ? 'text-xs px-3.5 py-1.5' : 'text-sm px-4 py-2';
   const stateClasses = selected
-    ? 'bg-green-700 text-white border-green-700'
-    : 'border-gray-300 hover:bg-gray-50';
+    ? 'bg-zest border-ink'
+    : 'bg-cream-raised border-ink hover:bg-cream';
 
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`rounded-full border disabled:opacity-50 ${sizeClasses} ${stateClasses}`}
+      className={`rounded-full border-2 font-semibold text-ink disabled:opacity-40 transition-colors ${sizeClasses} ${stateClasses}`}
     >
       {label}
     </button>
