@@ -47,7 +47,20 @@ const WIZARD_QUESTIONS = [
     title: 'Any must-haves?',
     subtitle: 'Pick as many as apply.',
     type: 'multi',
-    options: ['In-unit laundry', 'Parking', 'Pet-friendly', 'Dishwasher', 'Elevator', 'Outdoor space'],
+    options: [
+      'In-unit laundry',
+      'Parking',
+      'Pet-friendly',
+      'Dishwasher',
+      'Elevator',
+      'Outdoor space',
+      'Central A/C',
+      'Doorman / secure entry',
+      'Gym or fitness room',
+      'Storage unit',
+      'Natural light / big windows',
+      'Home office space',
+    ],
     toMessage: (list) => `Must-haves: ${list.join(', ')}.`,
   },
   {
@@ -58,7 +71,17 @@ const WIZARD_QUESTIONS = [
     title: 'Any dealbreakers?',
     subtitle: 'Pick as many as apply, or skip if nothing comes to mind.',
     type: 'multi',
-    options: ['Walk-up (no elevator)', 'No A/C', 'Loud street noise', 'Below-grade / basement unit'],
+    options: [
+      'Walk-up (no elevator)',
+      'No A/C',
+      'Loud street noise',
+      'Below-grade / basement unit',
+      'Shared laundry only',
+      'No natural light',
+      'Far from public transit',
+      'Poor cell / wifi signal',
+      'No outdoor space',
+    ],
     toMessage: (list) => `Dealbreakers: ${list.join(', ')}.`,
   },
 ];
@@ -367,6 +390,41 @@ function WizardStep({
                   onClick={() => (isMulti ? toggleMulti(opt) : chooseSingle(opt))}
                 />
               ))}
+              {isMulti &&
+                (current ?? [])
+                  .filter((v) => !q.options.includes(v))
+                  .map((v) => (
+                    <Chip key={v} label={v} selected onClick={() => toggleMulti(v)} />
+                  ))}
+            </div>
+          )}
+
+          {isMulti && (
+            <div className="flex gap-2 w-full">
+              <input
+                className="flex-1 border-2 border-ink bg-cream-raised rounded-full px-4 py-2 text-sm focus:outline-none focus:border-signal"
+                placeholder="Other (type your own)"
+                value={textDraft}
+                onChange={(e) => setTextDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && textDraft.trim()) {
+                    toggleMulti(textDraft.trim());
+                    setTextDraft('');
+                  }
+                }}
+              />
+              <RLButton
+                variant="secondary"
+                onClick={() => {
+                  if (textDraft.trim()) {
+                    toggleMulti(textDraft.trim());
+                    setTextDraft('');
+                  }
+                }}
+                disabled={!textDraft.trim()}
+              >
+                Add
+              </RLButton>
             </div>
           )}
 

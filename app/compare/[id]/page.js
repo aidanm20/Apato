@@ -60,7 +60,20 @@ export default async function ComparisonOverviewPage({ params }) {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
           {(properties ?? []).map((p, i) => (
-            <div key={p.id} className="border-2 border-ink rounded-2xl p-4 bg-cream-raised">
+            <div key={p.id} className="border-2 border-ink rounded-2xl bg-cream-raised overflow-hidden">
+              {p.image_urls?.length > 0 ? (
+                // eslint-disable-next-line @next/next/no-img-element -- arbitrary external listing photos, no fixed domain to allowlist
+                <img
+                  src={p.image_urls[0]}
+                  alt={p.address ? `Photo of ${p.address}` : 'Listing photo'}
+                  className="h-36 w-full object-cover border-b-2 border-ink bg-cream"
+                />
+              ) : (
+                <div className="h-24 w-full border-b-2 border-dashed border-ink/40 flex items-center justify-center text-xs text-ink/50">
+                  No photos yet
+                </div>
+              )}
+              <div className="p-4">
               <div className="flex items-center gap-2 mb-1.5">
                 <span
                   className="shrink-0 w-5 h-5 rounded-full text-white text-xs font-bold flex items-center justify-center border-2 border-ink"
@@ -76,6 +89,7 @@ export default async function ComparisonOverviewPage({ params }) {
                 {p.sqft ? ` · ${p.sqft} sqft` : ''}
               </p>
               <p className="text-xs text-ink/50 mt-1">{SOURCE_LABEL[p.source] ?? p.source}</p>
+              </div>
             </div>
           ))}
         </div>

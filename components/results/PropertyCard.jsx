@@ -110,6 +110,24 @@ export default function PropertyCard({
 
       {expanded && (
         <div className="border-t-2 border-ink/15 p-5 space-y-6">
+          {property.image_urls?.length > 0 ? (
+            <div className="flex gap-2 overflow-x-auto -mx-1 px-1">
+              {property.image_urls.slice(0, 6).map((url, i) => (
+                // eslint-disable-next-line @next/next/no-img-element -- arbitrary external listing photos, no fixed domain to allowlist
+                <img
+                  key={i}
+                  src={url}
+                  alt={`${property.address ?? 'Property'} photo ${i + 1}`}
+                  className="h-24 w-32 object-cover rounded-xl border-2 border-ink shrink-0 bg-cream"
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="h-20 rounded-xl border-2 border-dashed border-ink/40 flex items-center justify-center text-xs text-ink/50">
+              No photos yet
+            </div>
+          )}
+
           <MustHaves property={property} profile={profile} />
 
           {score && (
