@@ -27,6 +27,13 @@ function toFormState(property) {
     application_fee: property.application_fee ?? '',
     lease_term_months: property.lease_term_months ?? '',
     image_urls: (property.image_urls ?? []).join(', '),
+    elevator: property.fact_states?.elevator?.status === 'confirmed_present'
+      ? 'yes'
+      : property.fact_states?.elevator?.status === 'confirmed_absent'
+        ? 'no'
+        : '',
+    laundry: property.fact_states?.laundry?.value ?? '',
+    commute_minutes: property.fact_states?.commute?.value ?? '',
   };
 }
 
@@ -80,6 +87,20 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
       application_fee: toNumberOrNull(form.application_fee),
       lease_term_months: toNumberOrNull(form.lease_term_months),
       image_urls: form.image_urls.split(',').map((s) => s.trim()).filter(Boolean),
+      fact_states: {
+        ...(property.fact_states ?? {}),
+        elevator: form.elevator === 'yes'
+          ? { status: 'confirmed_present', value: true, source: 'user' }
+          : form.elevator === 'no'
+            ? { status: 'confirmed_absent', value: false, source: 'user' }
+            : { status: 'unknown', value: null, source: 'user' },
+        laundry: form.laundry
+          ? { status: 'confirmed_present', value: form.laundry, source: 'user' }
+          : { status: 'unknown', value: null, source: 'user' },
+        commute: form.commute_minutes !== ''
+          ? { status: 'confirmed_present', value: toNumberOrNull(form.commute_minutes), source: 'user' }
+          : { status: 'unknown', value: null, source: 'user' },
+      },
     };
     payload.missing_fields = Object.entries(payload)
       .filter(([k, v]) => !['utilities_included', 'image_urls'].includes(k) && (v === null || v === ''))
@@ -236,6 +257,33 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
                 <span className="block text-xs text-ink/60 mb-0.5">Parking</span>
                 <input className={inputClass(isMissing('parking_info'))} value={form.parking_info}
                   onChange={(e) => update('parking_info', e.target.value)} placeholder="Not specified" />
+              </label>
+
+              <label>
+                <span className="block text-xs text-ink/60 mb-0.5">Elevator</span>
+                <select className={inputClass(false)} value={form.elevator}
+                  onChange={(e) => update('elevator', e.target.value)}>
+                  <option value="">Not confirmed</option>
+                  <option value="yes">Confirmed</option>
+                  <option value="no">Confirmed absent</option>
+                </select>
+              </label>
+
+              <label>
+                <span className="block text-xs text-ink/60 mb-0.5">Laundry</span>
+                <select className={inputClass(false)} value={form.laundry}
+                  onChange={(e) => update('laundry', e.target.value)}>
+                  <option value="">Not confirmed</option>
+                  <option value="in_unit">In-unit</option>
+                  <option value="shared">Shared</option>
+                  <option value="none">None</option>
+                </select>
+              </label>
+
+              <label className="col-span-2">
+                <span className="block text-xs text-ink/60 mb-0.5">Known commute (minutes each way)</span>
+                <input className={inputClass(false)} type="number" min="0" value={form.commute_minutes}
+                  onChange={(e) => update('commute_minutes', e.target.value)} placeholder="Optional for this comparison" />
               </label>
 
               <div className="col-span-2">
