@@ -8,8 +8,7 @@ import {
   adaptiveResultForAction,
   recordQuestionAsked,
 } from '@/lib/adaptiveQuestion';
-import { computeAllCostLineItems, summarizeCosts } from '@/lib/costEngine';
-import { computePriorityFit } from '@/lib/priorityFit';
+import { renderObservations } from '@/lib/ai/raeDecisionCopy';
 import { DecisionStateSchema, ExplainResultSchema, PropertyFactStateSchema } from '@/lib/ai/contracts';
 
 function confirmed(value) {
@@ -34,43 +33,39 @@ function fixture() {
 }
 
 describe('comparison decision vertical slice', () => {
-  it('asks only the high-value cost-versus-commute trade-off for the acceptance fixture', () => {
-    const input = fixture();
-    const analysis = analyzeComparison(input);
+  it('asks only the highest-value trade-off for the acceptance fixture', () => {
+    const analysis = analyzeComparison(fixture());
+    const questions = analysis.interventions.filter((item) => item.type === 'ask_user');
+    const question = adaptiveResultForAction('ask_question', analysis);
 
     expect(analysis.meaningful_differences.map((difference) => difference.dimension)).toEqual([
       'monthly_rent', 'commute', 'laundry',
     ]);
     expect(analysis.confirmed_conflicts).toEqual([]);
-    expect(analysis.critical_unknowns).toEqual([]);
-    expect(analysis.candidate_questions).toHaveLength(1);
-    expect(analysis.candidate_questions[0].message).toBe(
-      'B is $250 more, but saves about 16 minutes each way. Which matters more?',
-    );
-    expect(analysis.candidate_questions[0].message).not.toMatch(/budget|elevator|parking|household/i);
+    expect(analysis.unknowns.verification).toEqual([]);
+    expect(questions).toHaveLength(1);
+    expect(question.message).toBe('B is $250 more, but saves about 16 minutes each way. Which matters more?');
+    expect(question.message).not.toMatch(/budget|elevator|parking|household/i);
     expect(chooseDecisionAction(analysis)).toBe('ask_question');
   });
 
-  it('proceeds to results after a predefined answer resolves the trade-off', () => {
+  it('records a pairwise preference without replacing general weights, then proceeds', () => {
     const input = fixture();
     const firstAnalysis = analyzeComparison(input);
     const question = adaptiveResultForAction('ask_question', firstAnalysis);
     const askedState = recordQuestionAsked(input.state, question);
-    const shorterCommute = question.options.find((option) => option.id === 'shorter_commute');
+    const shorterCommute = question.options.find((option) => option.id === 'prefer_commute');
     const answeredState = applyQuestionOption(askedState, question, shorterCommute);
     const profileUpdate = applyProfilePatch(input.profile, shorterCommute.profile_patch);
-    const analysis = analyzeComparison({ ...input, state: answeredState });
+    const profile = { ...input.profile, ...profileUpdate };
+    const analysis = analyzeComparison({ ...input, profile, state: answeredState });
 
-    expect(answeredState.resolved_tradeoffs.cost_vs_commute).toBe('shorter_commute');
-    expect(answeredState.questions_asked[0].answer_id).toBe('shorter_commute');
-    expect(profileUpdate.priorities).toEqual(expect.arrayContaining([
-      { dimension: 'monthly_affordability', weight: 2 },
-      { dimension: 'commute', weight: 5 },
-    ]));
-    expect(analysis.candidate_questions).toEqual([]);
+    expect(answeredState.answered_intervention_ids).toContain('ask_tradeoff_monthly_rent_vs_commute');
+    expect(answeredState.questions_asked[0].answer_id).toBe('prefer_commute');
+    expect(profileUpdate.priorities).toBeUndefined();
+    expect(profileUpdate.pairwise_preferences[0]).toEqual(expect.objectContaining({ preferred: 'commute' }));
+    expect(analysis.interventions.filter((item) => item.type === 'ask_user')).toEqual([]);
     expect(analysis.can_skip_questions).toBe(true);
-    expect(analysis.readiness).toBeGreaterThanOrEqual(0.8);
-    expect(analysis.ranking_stability).toBeGreaterThanOrEqual(0.8);
     expect(chooseDecisionAction(analysis)).toBe('show_results');
   });
 
@@ -78,63 +73,103 @@ describe('comparison decision vertical slice', () => {
     const input = fixture();
     input.properties[1].user_confirmed = false;
     const analysis = analyzeComparison(input);
-
     expect(chooseDecisionAction(analysis)).toBe('request_listing_confirmation');
   });
 
-  it('feeds the deterministic answer weights into the existing Step 05 scorer', () => {
-    const input = fixture();
-    const firstAnalysis = analyzeComparison(input);
-    const question = adaptiveResultForAction('ask_question', firstAnalysis);
-    const shorterCommute = question.options.find((option) => option.id === 'shorter_commute');
-    const profile = { ...input.profile, ...applyProfilePatch(input.profile, shorterCommute.profile_patch) };
-    const costLineItemsByPropertyId = Object.fromEntries(input.properties.map((property) => [
-      property.id,
-      computeAllCostLineItems(property, profile),
-    ]));
-    const costSummaryByPropertyId = Object.fromEntries(input.properties.map((property) => [
-      property.id,
-      summarizeCosts(costLineItemsByPropertyId[property.id]),
-    ]));
-    const commuteByPropertyId = Object.fromEntries(input.properties.map((property) => [
-      property.id,
-      { durationMinutes: property.fact_states.commute.value },
-    ]));
-
-    const scores = computePriorityFit(input.properties, profile, {
-      costLineItemsByPropertyId,
-      costSummaryByPropertyId,
-      commuteByPropertyId,
-      amenitiesByPropertyId: { A: {}, B: {} },
-      amenityCategories: [],
-    });
-
-    expect(scores.A.dims.commute.weight).toBe(5);
-    expect(scores.B.overall_score).toBeGreaterThan(scores.A.overall_score);
-  });
-
-  it('treats an unknown firm elevator as critical, not absent', () => {
+  it('flags an unknown firm fact for verification without turning it into a question', () => {
     const input = fixture();
     input.properties[1].fact_states.elevator = { status: 'unknown', value: null };
     const analysis = analyzeComparison(input);
 
     expect(analysis.confirmed_conflicts).toEqual([]);
-    expect(analysis.critical_unknowns).toEqual([
-      expect.objectContaining({ property_id: 'B', field: 'elevator' }),
+    expect(analysis.unknowns.verification).toEqual([
+      expect.objectContaining({ property_id: 'B', field: 'elevator', classification: 'verification_unknown' }),
     ]);
+    expect(analysis.interventions.some((item) => item.type === 'ask_user' && item.unknown_items.length)).toBe(false);
+    expect(renderObservations(analysis)).toContain('B doesn’t confirm an elevator. I’ll flag that as a must-check.');
+  });
+
+  it('groups multiple verification unknowns into one silent observation', () => {
+    const input = fixture();
+    input.properties[0].rent = 2800;
+    input.properties[1].rent = 2800;
+    input.properties[0].fact_states.commute = confirmed(20);
+    input.properties[1].fact_states.commute = confirmed(20);
+    input.properties[0].fact_states.laundry = { status: 'unknown', value: null };
+    input.properties[1].fact_states.elevator = { status: 'unknown', value: null };
+    input.profile.structured_requirements = [
+      { id: 'laundry', field: 'laundry', kind: 'requirement', strength: 'firm', desired_value: 'in_unit', label: 'In-unit laundry' },
+      { id: 'elevator', field: 'elevator', kind: 'requirement', strength: 'firm', desired_value: true, label: 'Elevator' },
+    ];
+    const analysis = analyzeComparison(input);
+    const verificationInterventions = analysis.interventions.filter((item) => item.type === 'flag_for_verification');
+
+    expect(analysis.unknowns.verification).toHaveLength(2);
+    expect(verificationInterventions).toHaveLength(1);
+    expect(verificationInterventions[0].unknown_items).toHaveLength(2);
+    expect(analysis.interventions.filter((item) => item.type === 'ask_user')).toEqual([]);
+    expect(renderObservations(analysis)).toHaveLength(1);
+  });
+
+  it('marks one conflicting property as a poor fit without asking to loosen the rule', () => {
+    const input = fixture();
+    input.properties[0].fact_states.elevator = confirmed(false);
+    const analysis = analyzeComparison(input);
+
+    expect(analysis.property_outcomes.find((item) => item.property_id === 'A')?.viability).toBe('conflicting_fit');
+    expect(analysis.interventions.some((item) => item.type === 'ask_user')).toBe(false);
+    expect(renderObservations(analysis)).toContain('A misses your elevator must-have, so I’d treat it as a poor fit for now.');
+  });
+
+  it('only asks to loosen a firm rule when every option conflicts, and the flexible chip really patches it', () => {
+    const input = fixture();
+    input.properties.forEach((property) => {
+      property.rent = 2800;
+      property.fact_states.commute = confirmed(20);
+      property.fact_states.elevator = confirmed(false);
+    });
+    const first = analyzeComparison(input);
+    const question = adaptiveResultForAction('ask_question', first);
+    const flexible = question.options.find((option) => option.id === 'make_flexible');
+    const profile = { ...input.profile, ...applyProfilePatch(input.profile, flexible.profile_patch) };
+    const state = applyQuestionOption(recordQuestionAsked(input.state, question), question, flexible);
+    const rerun = analyzeComparison({ ...input, profile, state });
+
+    expect(question.message).toBe('Both are walk-ups, which hits one of your hard nos. Keep that rule, or compare them anyway?');
+    expect(profile.structured_requirements[0].strength).toBe('preference');
+    expect(rerun.confirmed_conflicts).toEqual([]);
+    expect(rerun.interventions.some((item) => item.type === 'ask_user')).toBe(false);
+  });
+
+  it('can generate a cost-versus-laundry question when it is the primary unresolved trade-off', () => {
+    const input = fixture();
+    input.properties[0].fact_states.commute = confirmed(20);
+    input.properties[1].fact_states.commute = confirmed(20);
+    const analysis = analyzeComparison(input);
+    const question = adaptiveResultForAction('ask_question', analysis);
+
+    expect(question.question_id).toBe('ask_tradeoff_monthly_rent_vs_laundry');
+    expect(question.message).toMatch(/upgrades the laundry setup/);
+  });
+
+  it('honors an explicit conditional requirement exception during analysis', () => {
+    const input = fixture();
+    input.profile.structured_requirements = [{
+      id: 'laundry', field: 'laundry', kind: 'requirement', strength: 'firm', desired_value: 'in_unit',
+      label: 'In-unit laundry', source: 'conversation', evidence_text: 'Shared is okay under $2,800',
+      exceptions: [{ allowed_value: 'shared', when: { field: 'monthly_rent', operator: 'lte', value: 2800 } }],
+    }];
+    const analysis = analyzeComparison(input);
+
+    expect(analysis.confirmed_conflicts).toEqual([]);
+    expect(analysis.property_outcomes.every((outcome) => outcome.viability === 'viable')).toBe(true);
   });
 
   it('enforces the shared fact, state, and Step 07 next-action contracts', () => {
-    expect(PropertyFactStateSchema.parse({ status: 'unknown', value: null })).toEqual({
-      status: 'unknown', value: null,
-    });
+    expect(PropertyFactStateSchema.parse({ status: 'unknown', value: null })).toEqual({ status: 'unknown', value: null });
     expect(() => DecisionStateSchema.parse({ ...fixture().state, profile: {} })).toThrow();
     expect(() => ExplainResultSchema.parse({
-      answer: 'B leads on commute.',
-      cited_dimensions: ['commute'],
-      uncertainty_note: null,
-      state_patch: {},
-      next_action: 'show_results',
+      answer: 'B leads on commute.', cited_dimensions: ['commute'], uncertainty_note: null, state_patch: {}, next_action: 'show_results',
     })).toThrow();
   });
 });

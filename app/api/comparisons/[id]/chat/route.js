@@ -4,12 +4,13 @@ import { getOrCreateProfile, getProperties } from '@/lib/profile';
 import { analyzeComparison } from '@/lib/decisionAnalysis';
 import { chooseDecisionAction } from '@/lib/decisionOrchestrator';
 import {
-  applyProfilePatch,
   applyQuestionOption,
   adaptiveResultForAction,
-  interpretFreeTextAnswer,
   recordQuestionAsked,
 } from '@/lib/adaptiveQuestion';
+import { interpretDecisionInput } from '@/lib/ai/interpretDecisionInput';
+import { renderObservations, renderPatchAcknowledgement } from '@/lib/ai/raeDecisionCopy';
+import { applyProfilePatch } from '@/lib/profilePatch';
 import {
   createDecisionState,
   mergeDecisionState,
@@ -32,7 +33,6 @@ async function loadContext(comparison) {
     getProperties(comparison.id),
     getOrCreateProfile(comparison.id),
   ]);
-
   const propertyIds = properties.map((property) => property.id);
   const { data: commutes } = propertyIds.length
     ? await supabase.from('commute_results').select('property_id, duration_minutes').in('property_id', propertyIds)
@@ -52,7 +52,6 @@ async function loadContext(comparison) {
       },
     };
   });
-
   return {
     properties: propertiesWithFacts,
     profile,
@@ -61,9 +60,19 @@ async function loadContext(comparison) {
 }
 
 async function saveMessage(comparisonId, role, content, options = null) {
+  if (!content) return;
   const row = { comparison_id: comparisonId, role, content };
   if (options) row.options = options;
   await supabase.from('conversation_messages').insert(row);
+}
+
+function profileSummary(profile) {
+  return {
+    monthly_budget: profile?.monthly_budget ?? null,
+    commute_destination: profile?.commute_destination_address ?? null,
+    structured_requirements: profile?.structured_requirements ?? [],
+    pairwise_preferences: profile?.pairwise_preferences ?? [],
+  };
 }
 
 async function persistProfilePatch(profile, patch) {
@@ -79,32 +88,41 @@ async function persistProfilePatch(profile, patch) {
   return data;
 }
 
-async function evaluateNext(comparison, properties, profile, state) {
+async function evaluateNext(comparison, properties, profile, state, { generateResults = false } = {}) {
   const analysis = analyzeComparison({ properties, profile, state });
   state = syncAnalysisToState(state, analysis);
   const action = chooseDecisionAction(analysis);
   const result = adaptiveResultForAction(action, analysis);
+  const observations = renderObservations(analysis);
 
   if (action === 'ask_question') {
+    const isRepeatedQuestion = state.current_question?.question_id === result.question_id;
     state = recordQuestionAsked(state, result);
     await saveDecisionState(comparison.id, state);
-    await saveMessage(comparison.id, 'assistant', result.message, result.options);
+    if (!isRepeatedQuestion) await saveMessage(comparison.id, 'assistant', result.message, result.options);
     if (comparison.status === 'draft') {
       await supabase.from('comparisons').update({ status: 'conversation' }).eq('id', comparison.id);
     }
-    return { result, state };
+    return { result, state, observations };
   }
 
   if (action === 'request_listing_confirmation') {
     state = { ...state, stage: 'listing_confirmation', current_question: null };
     await saveDecisionState(comparison.id, state);
-    return { result, state };
+    return { result, state, observations };
   }
 
   state = { ...state, stage: 'results', current_question: null };
   await saveDecisionState(comparison.id, state);
-  await regenerateComparison(comparison.id);
-  return { result, state };
+  if (generateResults) await regenerateComparison(comparison.id);
+  return { result, state, observations };
+}
+
+function findExactOption(question, body) {
+  if (body.choiceId) return question.options.find((candidate) => candidate.id === body.choiceId);
+  const normalized = body.message?.trim().toLowerCase();
+  if (!normalized) return null;
+  return question.options.find((candidate) => candidate.label.toLowerCase() === normalized || candidate.id === normalized);
 }
 
 export async function GET(request, { params }) {
@@ -118,6 +136,8 @@ export async function GET(request, { params }) {
     status: comparison.status,
     current_question: context.state.current_question,
     decision_state: context.state,
+    profile: profileSummary(context.profile),
+    observations: renderObservations(context.state),
   });
 }
 
@@ -125,43 +145,89 @@ export async function POST(request, { params }) {
   const { id: comparisonId } = await params;
   const comparison = await authorizeComparison(comparisonId);
   if (!comparison) return Response.json({ error: 'Not found' }, { status: 404 });
-
   if ((comparison.mode ?? 'comparison') !== 'comparison') {
     return Response.json({ error: 'The adaptive vertical slice currently supports comparison mode only.' }, { status: 400 });
   }
 
   const body = await request.json().catch(() => ({}));
   let { properties, profile, state } = await loadContext(comparison);
+  let acknowledgement = null;
 
   try {
     if (body.seeResults === true) {
       state = mergeDecisionState(state, {
         force_results: true,
-        skipped_fields: state.current_question ? [state.current_question.question_id] : [],
+        skipped_fields: state.current_question?.question_id ? [state.current_question.question_id] : [],
       });
       state = { ...state, current_question: null };
-      const next = await evaluateNext(comparison, properties, profile, state);
-      return Response.json({ ...next.result, decision_state: next.state });
+      const next = await evaluateNext(comparison, properties, profile, state, { generateResults: true });
+      return Response.json({
+        ...next.result,
+        decision_state: next.state,
+        observations: next.observations,
+        profile: profileSummary(profile),
+        auto_navigate: true,
+      });
     }
 
-    if (state.current_question && (body.choiceId || body.message?.trim())) {
-      const question = state.current_question;
-      const option = body.choiceId
-        ? question.options.find((candidate) => candidate.id === body.choiceId)
-        : await interpretFreeTextAnswer(question, body.message.trim());
-      if (!option) return Response.json({ error: 'Unknown choice.' }, { status: 400 });
+    const message = body.message?.trim();
+    const question = state.current_question;
+    const exactOption = question ? findExactOption(question, body) : null;
 
-      const answerText = body.message?.trim() || option.label;
+    if (body.choiceId && !exactOption) {
+      return Response.json({ error: 'Unknown choice.' }, { status: 400 });
+    }
+
+    if (exactOption) {
+      const answerText = message || exactOption.label;
       await saveMessage(comparisonId, 'user', answerText);
-      profile = await persistProfilePatch(profile, option.profile_patch);
-      state = applyQuestionOption(state, question, option, answerText);
+      profile = await persistProfilePatch(profile, exactOption.profile_patch);
+      acknowledgement = renderPatchAcknowledgement(exactOption.profile_patch);
+      state = applyQuestionOption(state, question, exactOption, answerText);
       await saveDecisionState(comparisonId, state);
-    } else if (state.current_question) {
-      return Response.json({ ...state.current_question, decision_state: state });
+    } else if (message) {
+      await saveMessage(comparisonId, 'user', message);
+      const interpretation = await interpretDecisionInput({ text: message, profile, question });
+      if (interpretation.needs_clarification) {
+        return Response.json({ error: interpretation.clarification_reason || 'That preference is still unclear.' }, { status: 422 });
+      }
+      const interpretedOption = interpretation.answered_choice_id && question
+        ? question.options.find((candidate) => candidate.id === interpretation.answered_choice_id)
+        : null;
+      const combinedPatch = interpretedOption
+        ? {
+          operations: [
+            ...(interpretedOption.profile_patch?.operations ?? []),
+            ...interpretation.patch.operations,
+          ].slice(0, 8),
+        }
+        : interpretation.patch;
+      profile = await persistProfilePatch(profile, combinedPatch);
+      acknowledgement = renderPatchAcknowledgement(combinedPatch);
+      if (question && interpretedOption) {
+        state = applyQuestionOption(state, question, interpretedOption, message);
+        await saveDecisionState(comparisonId, state);
+      }
+    } else if (question) {
+      return Response.json({
+        ...question,
+        decision_state: state,
+        observations: renderObservations(state),
+        profile: profileSummary(profile),
+      });
     }
 
     const next = await evaluateNext(comparison, properties, profile, state);
-    return Response.json({ ...next.result, decision_state: next.state });
+    if (acknowledgement) await saveMessage(comparisonId, 'assistant', acknowledgement);
+    return Response.json({
+      ...next.result,
+      decision_state: next.state,
+      observations: next.observations,
+      acknowledgement,
+      profile: profileSummary(profile),
+      ready_for_results: next.result.next_action === 'show_results',
+      auto_navigate: false,
+    });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 502 });
   }

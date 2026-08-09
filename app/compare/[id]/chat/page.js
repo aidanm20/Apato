@@ -7,6 +7,7 @@ import Chip from '@/components/Chip';
 import RLButton from '@/components/RLButton';
 import RaeSays from '@/components/RaeSays';
 import Blob from '@/components/Blob';
+import PrioritySummary from '@/components/PrioritySummary';
 import { furthestStepIndex } from '@/lib/steps';
 
 export default function ChatPage() {
@@ -18,10 +19,26 @@ export default function ChatPage() {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
+  const [profile, setProfile] = useState(null);
+  const [observations, setObservations] = useState([]);
+  const [acknowledgement, setAcknowledgement] = useState('');
+  const [profileUpdated, setProfileUpdated] = useState(false);
+  const [readyForResults, setReadyForResults] = useState(false);
   const initializedRef = useRef(false);
 
   const handleResponse = useCallback((data) => {
-    if (data.next_action === 'show_results') {
+    if (data.profile) {
+      setProfile(data.profile);
+      if (data.acknowledgement) {
+        setProfileUpdated(true);
+        window.setTimeout(() => setProfileUpdated(false), 1200);
+      }
+    }
+    setObservations(data.observations ?? []);
+    setAcknowledgement(data.acknowledgement ?? '');
+    setReadyForResults(Boolean(data.ready_for_results));
+
+    if (data.next_action === 'show_results' && data.auto_navigate) {
       router.push(`/compare/${id}/results`);
       return;
     }
@@ -56,13 +73,14 @@ export default function ChatPage() {
   useEffect(() => {
     if (initializedRef.current) return;
     initializedRef.current = true;
-
     fetch(`/api/comparisons/${id}/chat`)
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error(data.error);
         setHistory(data.history ?? []);
         setStatus(data.status ?? 'draft');
+        setProfile(data.profile ?? null);
+        setObservations(data.observations ?? []);
         if (data.current_question) {
           setQuestion(data.current_question);
           setBusy(false);
@@ -89,6 +107,10 @@ export default function ChatPage() {
     await send({ message });
   }
 
+  const raeMessage = question?.message
+    ?? acknowledgement
+    ?? (readyForResults ? 'That’s enough to compare these without another question.' : busy ? 'Looking for the one thing that could change the result.' : 'Tell me what matters, and I’ll keep the profile in sync.');
+
   return (
     <main className="relative min-h-screen overflow-hidden">
       <Blob position="top-right" color="signal" size={300} opacity={0.45} />
@@ -97,55 +119,39 @@ export default function ChatPage() {
         <StepNav comparisonId={id} currentIndex={1} furthestIndex={furthestStepIndex(status)} />
 
         <div className="mt-12 text-center">
-          <div className="inline-block text-left mb-5">
-            <RaeSays>{question?.message ?? (busy ? 'Finding the one thing that could change the result.' : 'Ready to compare.')}</RaeSays>
-          </div>
-
-          <h1 className="font-display font-extrabold text-3xl mb-2">
-            One useful question at a time
-          </h1>
-          <p className="text-sm text-ink/60 mb-8">
-            We stop as soon as another answer is unlikely to change the comparison.
-          </p>
+          <div className="inline-block text-left mb-5"><RaeSays>{raeMessage}</RaeSays></div>
+          <h1 className="font-display font-extrabold text-3xl mb-2">Make the trade-off clear</h1>
+          <p className="text-sm text-ink/60 mb-8">Say what matters in your own words. Rae only interrupts when your answer could change the choice.</p>
 
           {question?.options?.length > 0 && (
             <div className="flex flex-wrap justify-center gap-2 mb-6">
-              {question.options.map((option) => (
-                <Chip key={option.id} label={option.label} onClick={() => choose(option)} disabled={busy} />
-              ))}
+              {question.options.map((option) => <Chip key={option.id} label={option.label} onClick={() => choose(option)} disabled={busy} />)}
             </div>
           )}
 
-          {question && (
-            <div className="flex gap-2 max-w-lg mx-auto mb-3">
-              <input
-                className="flex-1 border-2 border-ink bg-cream-raised rounded-full px-4 py-2 text-sm focus:outline-none focus:border-signal"
-                placeholder="Other answer..."
-                value={input}
-                onChange={(event) => setInput(event.target.value)}
-                onKeyDown={(event) => event.key === 'Enter' && submitFreeText()}
-                disabled={busy}
-              />
-              <RLButton onClick={submitFreeText} disabled={busy || !input.trim()}>Send</RLButton>
-            </div>
-          )}
+          <div className="flex gap-2 max-w-lg mx-auto mb-3">
+            <input
+              className="flex-1 border-2 border-ink bg-cream-raised rounded-full px-4 py-2 text-sm focus:outline-none focus:border-signal"
+              placeholder={question ? 'Answer in your own words…' : 'Tell Rae what matters…'}
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              onKeyDown={(event) => event.key === 'Enter' && submitFreeText()}
+              disabled={busy}
+            />
+            <RLButton onClick={submitFreeText} disabled={busy || !input.trim()}>Send</RLButton>
+          </div>
 
-          {busy && <p className="text-xs text-ink/55 mb-3">Analyzing the comparison...</p>}
+          {busy && <p className="text-xs text-ink/55 mb-3">Updating the decision…</p>}
           {error && <p className="text-sm text-coral font-semibold mb-3">{error}</p>}
 
-          <button
-            type="button"
-            onClick={() => send({ seeResults: true })}
-            disabled={busy}
-            className="text-sm font-semibold text-ink/60 hover:underline disabled:opacity-40"
-          >
-            See results now
+          <button type="button" onClick={() => send({ seeResults: true })} disabled={busy} className="text-sm font-semibold text-ink/60 hover:underline disabled:opacity-40">
+            {readyForResults ? 'View results' : 'See results now'}
           </button>
 
+          <PrioritySummary profile={profile} observations={observations} updated={profileUpdated} />
+
           {history.length > 0 && (
-            <p className="text-xs text-ink/40 mt-8">
-              {history.filter((message) => message.role === 'user').length} answer(s) used in this comparison
-            </p>
+            <p className="text-xs text-ink/40 mt-8">{history.filter((message) => message.role === 'user').length} input(s) used in this comparison</p>
           )}
         </div>
       </div>

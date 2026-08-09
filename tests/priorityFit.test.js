@@ -55,4 +55,26 @@ describe('priorityFit characterization', () => {
     expect(scores.A.dims.pet_fit.score).toBe(50);
     expect(scores.A.dims.parking_fit.score).toBe(50);
   });
+
+  it('uses a bounded pairwise adjustment without overwriting saved weights', () => {
+    const profile = {
+      monthly_budget: 3200,
+      priorities: [
+        { dimension: 'monthly_affordability', weight: 3 },
+        { dimension: 'commute', weight: 3 },
+      ],
+      pairwise_preferences: [{
+        id: 'monthly_rent_vs_commute', left: 'monthly_rent', right: 'commute', preferred: 'commute',
+        tolerance: null, source: 'chip', evidence_text: 'Shorter commute',
+      }],
+    };
+    const scores = computePriorityFit(properties, profile, contextFor(properties));
+
+    expect(scores.A.dims.monthly_affordability.weight).toBe(2.5);
+    expect(scores.A.dims.commute.weight).toBe(3.5);
+    expect(profile.priorities).toEqual([
+      { dimension: 'monthly_affordability', weight: 3 },
+      { dimension: 'commute', weight: 3 },
+    ]);
+  });
 });
