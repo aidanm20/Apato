@@ -1,8 +1,21 @@
 import { supabase } from '@/lib/supabase';
 import { authorizeComparison } from '@/lib/authorizeComparison';
-import { isZillowUrl, scrapeZillowListing } from '@/lib/apify';
+import {
+  isZillowUrl,
+  scrapeZillowListing,
+  ScraperNotConfiguredError,
+  ScraperTimeoutError,
+  ScraperHttpError,
+} from '@/lib/apify';
 import { normalizeZillowDetail } from '@/lib/zillowMapping';
 import { askClaudeJSON } from '@/lib/anthropic';
+import { SCRAPE_SYSTEM } from '@/lib/prompts';
+
+// Apify sync runs typically take 15-40s (see lib/apify.js). Raise the
+// function's allowed execution time well above that — requires a Vercel plan
+// above Hobby, which hard-caps every function at 10s regardless of this
+// setting.
+export const maxDuration = 60;
 
 const TYPED_FIELDS = [
   'address', 'lat', 'lng', 'rent', 'rent_is_estimate', 'sqft', 'beds', 'baths',
@@ -36,7 +49,7 @@ Omit any field not stated in the text — never guess.`;
 
   try {
     return await askClaudeJSON({
-      system: 'You extract only explicitly-stated rental lease facts from a listing description. Never invent values.',
+      system: SCRAPE_SYSTEM,
       prompt,
       maxTokens: 400,
     });
@@ -65,17 +78,34 @@ export async function POST(request, { params }) {
   try {
     rawItem = await scrapeZillowListing(sourceUrl);
   } catch (err) {
+    console.error(`[scrape] failed for comparison ${comparisonId}, property ${propertyId}:`, err);
+
+    if (err instanceof ScraperNotConfiguredError) {
+      return Response.json({ error: 'Scraping isn\'t configured on the server.', fallbackToManualPaste: true }, { status: 502 });
+    }
+    if (err instanceof ScraperTimeoutError) {
+      return Response.json({ error: 'This listing took too long to load. Please try again or paste it manually.', fallbackToManualPaste: true }, { status: 504 });
+    }
+    if (err instanceof ScraperHttpError) {
+      return Response.json({ error: `Zillow scrape failed (HTTP ${err.status}). Please try again or paste it manually.`, fallbackToManualPaste: true }, { status: 502 });
+    }
     return Response.json({ error: `Scrape failed: ${err.message}`, fallbackToManualPaste: true }, { status: 502 });
   }
 
   if (!rawItem) {
     return Response.json({
-      error: 'Scraping unavailable or returned nothing for this listing.',
+      error: "Zillow didn't return a listing for this URL — it may be delisted or invalid.",
       fallbackToManualPaste: true,
     }, { status: 502 });
   }
 
   const mapped = normalizeZillowDetail(rawItem);
+  const populatedFieldCount = TYPED_FIELDS.filter((f) => mapped[f] != null).length;
+  if (populatedFieldCount <= 2) {
+    // Almost everything came back null — likely means Apify's actor returned
+    // a JSON shape zillowMapping.js doesn't recognize (Zillow/actor changed).
+    console.warn(`[scrape] listing for ${sourceUrl} mapped to only ${populatedFieldCount}/${TYPED_FIELDS.length} fields — possible actor output shape drift. raw keys: ${Object.keys(rawItem).join(', ')}`);
+  }
   const proseUpdates = mapped.description
     ? await extractFromDescription(mapped.description, mapped)
     : {};

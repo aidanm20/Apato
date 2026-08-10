@@ -102,7 +102,7 @@ export default function ChatPage() {
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
   const startedRef = useRef(false);
-  const bottomRef = useRef(null);
+  const scrollContainerRef = useRef(null);
 
   useEffect(() => {
     if (startedRef.current) return;
@@ -122,7 +122,12 @@ export default function ChatPage() {
   }, [id]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // Scroll the message list itself, not the page — scrollIntoView() can
+    // walk up to the document and scroll the sticky site header out of view.
+    const container = scrollContainerRef.current;
+    if (container) {
+      container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+    }
   }, [messages]);
 
   async function sendTurn(message) {
@@ -203,7 +208,7 @@ export default function ChatPage() {
   const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
 
   if (!historyLoaded) {
-    return <main className="min-h-screen px-6 py-10 max-w-2xl mx-auto text-sm text-ink/60">Loading...</main>;
+    return <main className="min-h-screen px-6 py-10 max-w-2xl lg:max-w-3xl xl:max-w-4xl mx-auto text-sm text-ink/60">Loading...</main>;
   }
 
   if (!wizardDone) {
@@ -227,18 +232,19 @@ export default function ChatPage() {
   }
 
   return (
-    <main className="relative h-screen overflow-hidden">
-      <Blob position="top-right" color="signal" size={280} opacity={0.4} />
-      <Blob position="bottom-left" color="coral" size={240} shape={1} opacity={0.35} />
-      <Blob position="top-left" color="zest" size={180} shape={1} opacity={0.25} />
-      <div className="relative px-6 py-8 max-w-2xl mx-auto flex flex-col h-full">
+    <main className="relative flex-1 min-h-0 overflow-hidden">
+      <Blob top="8%" left="88%" color="signal" size={280} opacity={0.35} />
+      <Blob top="90%" left="10%" color="coral" size={240} shape={1} opacity={0.3} />
+      <Blob top="20%" left="6%" color="zest" size={180} shape={1} opacity={0.22} />
+      <Blob top="65%" left="80%" color="iris" size={200} opacity={0.25} />
+      <div className="relative px-6 py-8 max-w-2xl lg:max-w-3xl xl:max-w-4xl mx-auto flex flex-col h-full">
       <StepNav comparisonId={id} currentIndex={1} furthestIndex={furthestStepIndex(status)} />
       <h1 className="font-display font-extrabold text-xl mb-1">Anything else we should know?</h1>
       <p className="text-sm text-ink/60 mb-4">
         We only ask what could actually change your decision.
       </p>
 
-      <div className="flex-1 overflow-y-auto space-y-3 pb-4">
+      <div ref={scrollContainerRef} className="flex-1 overflow-y-auto space-y-3 pb-4">
         {messages.map((m, i) => (
           <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             <div
@@ -261,7 +267,6 @@ export default function ChatPage() {
             </div>
           </div>
         )}
-        <div ref={bottomRef} />
       </div>
 
       {error && (
@@ -361,8 +366,10 @@ function WizardStep({
 
   return (
     <main className="relative min-h-screen px-6 py-8 overflow-hidden flex flex-col">
-      <Blob position="top-right" color={q.color === 'zest' ? 'iris' : 'zest'} size={320} opacity={0.55} />
-      <Blob position="bottom-left" color={q.color} size={280} shape={1} opacity={0.5} />
+      <Blob top="8%" left="86%" color={q.color === 'zest' ? 'iris' : 'zest'} size={320} opacity={0.5} />
+      <Blob top="90%" left="10%" color={q.color} size={280} shape={1} opacity={0.45} />
+      <Blob top="22%" left="6%" color={q.color === 'signal' ? 'coral' : 'signal'} size={190} shape={1} opacity={0.28} />
+      <Blob top="65%" left="78%" color={q.color === 'coral' ? 'zest' : 'coral'} size={210} opacity={0.25} />
 
       <StepNav comparisonId={id} currentIndex={1} furthestIndex={furthestStepIndex(status)} />
 

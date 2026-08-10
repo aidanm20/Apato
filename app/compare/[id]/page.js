@@ -39,8 +39,10 @@ export default async function ComparisonOverviewPage({ params }) {
 
   return (
     <main className="relative min-h-screen overflow-hidden">
-      <Blob position="top-right" color="signal" size={300} opacity={0.5} />
-      <Blob position="bottom-left" color="zest" size={260} shape={1} opacity={0.45} />
+      <Blob top="7%" left="87%" color="signal" size={300} opacity={0.45} />
+      <Blob top="90%" left="9%" color="zest" size={260} shape={1} opacity={0.4} />
+      <Blob top="20%" left="6%" color="coral" size={190} shape={1} opacity={0.28} />
+      <Blob top="65%" left="80%" color="iris" size={210} opacity={0.25} />
       <div className="relative px-6 py-10 max-w-3xl mx-auto">
       <StepNav comparisonId={id} currentIndex={0} furthestIndex={furthestStepIndex(comparison.status)} />
       <div className="flex items-start justify-between gap-4 flex-wrap mb-1">

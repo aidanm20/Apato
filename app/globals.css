@@ -83,11 +83,51 @@ h1, h2, h3, h4 {
   transform: rotate(-1deg);
 }
 
+/*
+ * Ambient blob drift: slow, loose, organic paths that return to their start
+ * point (no jump on loop). Three variants so neighboring blobs don't move
+ * in lockstep even when their timing overlaps. Every step composes with the
+ * `translate(-50%, -50%)` that `Blob` uses to center itself on its top/left
+ * point, since an animated `transform` replaces the whole property.
+ */
+@keyframes rl-blob-drift-a {
+  0% { transform: translate(-50%, -50%) rotate(0deg); }
+  25% { transform: translate(calc(-50% + 3%), calc(-50% - 4%)) rotate(2deg); }
+  50% { transform: translate(calc(-50% - 2%), calc(-50% - 2%)) rotate(-1deg); }
+  75% { transform: translate(calc(-50% - 4%), calc(-50% + 3%)) rotate(1deg); }
+  100% { transform: translate(-50%, -50%) rotate(0deg); }
+}
+
+@keyframes rl-blob-drift-b {
+  0% { transform: translate(-50%, -50%) rotate(0deg); }
+  30% { transform: translate(calc(-50% - 4%), calc(-50% + 3%)) rotate(-2deg); }
+  60% { transform: translate(calc(-50% + 2%), calc(-50% + 4%)) rotate(1deg); }
+  85% { transform: translate(calc(-50% + 4%), calc(-50% - 2%)) rotate(2deg); }
+  100% { transform: translate(-50%, -50%) rotate(0deg); }
+}
+
+@keyframes rl-blob-drift-c {
+  0% { transform: translate(-50%, -50%) scale(1); }
+  40% { transform: translate(calc(-50% + 3%), calc(-50% + 3%)) scale(1.03); }
+  70% { transform: translate(calc(-50% - 3%), calc(-50% - 3%)) scale(0.98); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+
+.rl-blob-float {
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   [class*="animate-[fade-in"],
   .rl-animate-in {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
+  }
+
+  .rl-blob-float {
+    animation: none !important;
   }
 }

@@ -12,8 +12,10 @@ export default function SampleComparisonPage() {
 
   return (
     <main className="relative min-h-screen overflow-hidden">
-      <Blob position="top-right" color="coral" size={360} opacity={0.55} />
-      <Blob position="bottom-left" color="iris" size={280} shape={1} opacity={0.4} />
+      <Blob top="6%" left="88%" color="coral" size={360} opacity={0.5} />
+      <Blob top="90%" left="8%" color="iris" size={280} shape={1} opacity={0.38} />
+      <Blob top="22%" left="5%" color="zest" size={190} shape={1} opacity={0.28} />
+      <Blob top="68%" left="80%" color="signal" size={210} opacity={0.25} />
 
       <div className="relative px-6 py-10 max-w-5xl mx-auto">
         <div className="inline-block mb-4 text-left">

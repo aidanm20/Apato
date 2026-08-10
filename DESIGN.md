@@ -83,7 +83,7 @@ Rejected: soft drop shadows, gradient fills, generic rounded-rectangle icon tile
 - Every interactive surface gets a 2px ink outline — no borderless floating elements.
 - Depth comes from a hard offset "sticker" shadow, never a soft blur.
 - Rae's speech bubble is the narration device: it replaces generic helper text wherever it can carry the same information with personality.
-- Large flat organic blobs anchor exactly two opposite page corners as ambient color (one dominant, one secondary), always behind content, never intersecting readable text.
+- Large flat organic blobs scatter freely across the whole page as ambient color (one dominant, the rest quieter), always behind content, drifting on a slow ambient path, never intersecting readable text.
 
 ## Colors
 
@@ -106,7 +106,7 @@ A warm, high-energy palette used at page scale — one dominant blob color leads
 - **Ink** (#15161B): all text, all outlines. Never a lighter gray substitute — secondary text uses Ink at reduced opacity (65%) instead of switching to gray, so it stays warm rather than going cold/corporate.
 
 ### Named Rules
-**The Blob Rule.** Each screen carries a dominant corner blob and one or two secondary blobs at lower opacity (~0.3–0.5), placed on different corners so they read as an ambient frame rather than competing centers. Denser, content-heavy screens (results, profile) get a third, quieter accent blob; simpler screens keep to two. The remaining palette colors appear only as small badges, underlines, or icons. A screen with several blobs at equal weight/opacity, or blobs stacked in the same corner, has not chosen a lead.
+**The Blob Rule.** Each screen carries at least four blobs: one dominant blob at higher opacity, and three or more quieter secondary blobs (opacity ~0.2–0.4) placed freely around the page via `Blob`'s `top`/`left` percentage props — not pinned to the four corners, but scattered at varied heights and depths (some near edges, some tucked into open margins mid-page) so they read as a loose ambient scatter rather than a symmetric corner frame. Every blob drifts continuously on a slow (~18–32s), looping, low-amplitude path (`rl-blob-float` in `globals.css`, driven by `Blob`'s built-in per-instance seed) — never a static pin. The remaining palette colors also appear as small badges, underlines, or icons. A screen with several blobs at equal weight/opacity, or blobs clustered in the same area, has not chosen a lead.
 
 **No clipped blobs.** `Blob` is always a child of the page's outer `relative min-h-screen overflow-hidden` `<main>`, never of an inner `max-w-*` wrapper — clipping a blob's bleed against a narrow centered column (instead of the full-width page) cuts it off with a hard, unintentional edge. Put `max-w-*`/padding on a `relative` div nested inside `<main>`, alongside the content, not on `<main>` itself.
 
@@ -181,7 +181,7 @@ Two registers only: **fully rounded pills** (999px) for every button and chip, a
 ## Do's and Don'ts
 
 ### Do:
-- **Do** give every screen a dominant blob plus one or two secondary blobs on other corners (The Blob Rule), and keep them on `<main>` so they don't clip against a narrow content column.
+- **Do** give every screen a dominant blob plus at least three quieter secondary blobs scattered freely across the page (The Blob Rule), and keep them on `<main>` so they don't clip against a narrow content column.
 - **Do** use the sticker shadow only for primary CTAs, the emphasized comparison card, and Rae's speech bubble.
 - **Do** keep secondary text as Ink/65%, never gray.
 - **Do** pair every Display headline with a hand-drawn underline accent.

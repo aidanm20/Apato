@@ -353,7 +353,19 @@ export default function MapView({ comparisonId, properties, profile, commuteByPr
                   style={{ backgroundColor: PROPERTY_COLOR[i % PROPERTY_COLOR.length] }}
                   aria-hidden="true"
                 />
-                <span className="truncate">{property.address?.split(',')[0] ?? `Property ${i + 1}`}</span>
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${
+                    property.lat != null && property.lng != null
+                      ? `${property.lat},${property.lng}`
+                      : encodeURIComponent(property.address ?? '')
+                  }`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="truncate underline decoration-dotted hover:text-signal"
+                  title="Open in Google Maps"
+                >
+                  {property.address?.split(',')[0] ?? `Property ${i + 1}`}
+                </a>
               </div>
               {routes.length === 0 ? (
                 <p className="text-ink/60">

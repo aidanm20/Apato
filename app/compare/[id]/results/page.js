@@ -88,9 +88,10 @@ export default function ResultsPage() {
     const pendingSingle = (data.properties ?? []).length === 1;
     return (
       <main className="relative min-h-screen overflow-hidden">
-        <Blob position="top-right" color="iris" size={300} opacity={0.55} />
-        <Blob position="bottom-left" color="coral" size={260} shape={1} opacity={0.5} />
-        <Blob position="top-left" color="zest" size={200} shape={1} opacity={0.3} />
+        <Blob top="8%" left="86%" color="iris" size={300} opacity={0.5} />
+        <Blob top="90%" left="10%" color="coral" size={260} shape={1} opacity={0.45} />
+        <Blob top="20%" left="6%" color="zest" size={200} shape={1} opacity={0.28} />
+        <Blob top="65%" left="80%" color="signal" size={180} opacity={0.22} />
         <div className="relative px-6 py-10 max-w-xl mx-auto text-center">
         <StepNav comparisonId={id} currentIndex={3} furthestIndex={furthestStepIndex(data.comparison.status)} />
         <div className="inline-block mb-6 text-left">
@@ -137,9 +138,10 @@ export default function ResultsPage() {
 
   return (
     <main className="relative min-h-screen overflow-hidden">
-      <Blob position="top-right" color="iris" size={340} opacity={0.5} />
-      <Blob position="bottom-left" color="zest" size={300} shape={1} opacity={0.4} />
-      <Blob position="top-left" color="coral" size={220} shape={1} opacity={0.3} />
+      <Blob top="6%" left="88%" color="iris" size={340} opacity={0.45} />
+      <Blob top="92%" left="9%" color="zest" size={300} shape={1} opacity={0.38} />
+      <Blob top="18%" left="5%" color="coral" size={220} shape={1} opacity={0.25} />
+      <Blob top="70%" left="80%" color="signal" size={200} opacity={0.22} />
       <div className="relative px-6 py-10 max-w-5xl mx-auto space-y-12">
       <StepNav comparisonId={id} currentIndex={3} furthestIndex={furthestStepIndex(data.comparison.status)} />
       <div>

@@ -1,16 +1,13 @@
 import { supabase } from '@/lib/supabase';
 import { authorizeComparison } from '@/lib/authorizeComparison';
 import { askClaudeJSON } from '@/lib/anthropic';
+import { EXTRACTION_SYSTEM } from '@/lib/prompts';
 
 const TYPED_FIELDS = [
   'address', 'rent', 'rent_is_estimate', 'sqft', 'beds', 'baths', 'property_type',
   'pet_policy', 'parking_info', 'utilities_included', 'deposit_amount', 'broker_fee',
   'application_fee', 'other_movein_fees', 'lease_term_months', 'image_urls',
 ];
-
-const EXTRACTION_SYSTEM = `You extract structured rental-listing data from text a user pasted from a listing site.
-Only use information present in the text — never invent numbers or amenities.
-For any field not stated in the text, omit it (do not guess).`;
 
 function buildPrompt({ sourceUrl, rawText }) {
   return `Listing URL (may be empty): ${sourceUrl ?? '(none provided)'}
