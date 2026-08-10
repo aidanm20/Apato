@@ -53,12 +53,14 @@ export async function GET() {
   return Response.json({ comparisons: enriched });
 }
 
-export async function POST() {
+export async function POST(request) {
   const [sessionToken, user] = await Promise.all([getOrCreateSessionToken(), getAuthUser()]);
+  const body = await request.json().catch(() => ({}));
+  const mode = body.mode === 'single_listing_fit' ? 'single_listing_fit' : 'comparison';
 
   const { data, error } = await supabase
     .from('comparisons')
-    .insert({ session_token: sessionToken, user_id: user?.id ?? null, status: 'draft' })
+    .insert({ session_token: sessionToken, user_id: user?.id ?? null, status: 'draft', mode })
     .select()
     .single();
 

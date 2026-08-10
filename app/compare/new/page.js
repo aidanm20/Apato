@@ -160,14 +160,18 @@ function ImportFlow({ mode, existingId }) {
       return;
     }
 
-    fetch('/api/comparisons', { method: 'POST' })
+    fetch('/api/comparisons', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: mode === 'single' ? 'single_listing_fit' : 'comparison' }),
+    })
       .then((r) => r.json())
       .then((data) => {
         if (data.error) throw new Error(data.error);
         setComparisonId(data.comparison.id);
       })
       .catch((err) => setInitError(err.message));
-  }, [existingId]);
+  }, [existingId, mode]);
 
   function handleAdded(property) {
     setProperties((prev) => [...prev, property]);
