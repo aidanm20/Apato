@@ -7,6 +7,7 @@ import PropertyCard from '@/components/results/PropertyCard';
 import CostComparison from '@/components/results/CostComparison';
 import PriorityFit from '@/components/results/PriorityFit';
 import LifestyleFit from '@/components/results/LifestyleFit';
+import OpenQuestions from '@/components/results/OpenQuestions';
 import AIAgentPanel from '@/components/results/AIAgentPanel';
 import ExploreMode from '@/components/results/ExploreMode';
 import StepNav from '@/components/StepNav';
@@ -90,8 +91,8 @@ export default function ResultsPage() {
       <main className="relative min-h-screen overflow-hidden">
         <Blob top="8%" left="86%" color="iris" size={300} opacity={0.5} />
         <Blob top="90%" left="10%" color="coral" size={260} shape={1} opacity={0.45} />
-        <Blob top="20%" left="6%" color="zest" size={200} shape={1} opacity={0.28} />
-        <Blob top="65%" left="80%" color="signal" size={180} opacity={0.22} />
+        <Blob top="20%" left="6%" color="zest" size={200} shape={2} opacity={0.28} />
+        <Blob top="65%" left="80%" color="signal" size={180} shape={3} opacity={0.22} />
         <div className="relative px-6 py-10 max-w-xl mx-auto text-center">
         <StepNav comparisonId={id} currentIndex={3} furthestIndex={furthestStepIndex(data.comparison.status)} />
         <div className="inline-block mb-6 text-left">
@@ -140,8 +141,8 @@ export default function ResultsPage() {
     <main className="relative min-h-screen overflow-hidden">
       <Blob top="6%" left="88%" color="iris" size={340} opacity={0.45} />
       <Blob top="92%" left="9%" color="zest" size={300} shape={1} opacity={0.38} />
-      <Blob top="18%" left="5%" color="coral" size={220} shape={1} opacity={0.25} />
-      <Blob top="70%" left="80%" color="signal" size={200} opacity={0.22} />
+      <Blob top="18%" left="5%" color="coral" size={220} shape={2} opacity={0.25} />
+      <Blob top="70%" left="80%" color="signal" size={200} shape={3} opacity={0.22} />
       <div className="relative px-6 py-10 max-w-5xl mx-auto space-y-12">
       <StepNav comparisonId={id} currentIndex={3} furthestIndex={furthestStepIndex(data.comparison.status)} />
       <div>
@@ -200,11 +201,9 @@ export default function ResultsPage() {
               costLineItems={activeCostLineItems[property.id]}
               costSummary={activeCostSummary[property.id]}
               score={activeScores[property.id]}
-              questions={data.questionsByPropertyId[property.id]}
               decisionStatus={data.decisionStatusByPropertyId?.[property.id]}
               isBestFit={property.id === bestPropertyId}
               onDecisionChanged={load}
-              onQuestionsChanged={handleRecalculated}
             />
           ))}
         </div>
@@ -226,6 +225,13 @@ export default function ResultsPage() {
         profile={data.profile}
         amenitiesByPropertyId={data.amenitiesByPropertyId}
         commuteByPropertyId={activeCommute}
+      />
+
+      <OpenQuestions
+        comparisonId={id}
+        properties={data.properties}
+        questionsByPropertyId={data.questionsByPropertyId}
+        onQuestionsChanged={handleRecalculated}
       />
 
       <AIAgentPanel comparisonId={id} />

@@ -46,8 +46,8 @@ export default function ProfilePage() {
     <main className="relative min-h-screen overflow-hidden">
       <Blob top="8%" left="86%" color="iris" size={300} opacity={0.5} />
       <Blob top="90%" left="10%" color="zest" size={260} shape={1} opacity={0.38} />
-      <Blob top="20%" left="6%" color="coral" size={200} shape={1} opacity={0.28} />
-      <Blob top="65%" left="80%" color="signal" size={180} opacity={0.22} />
+      <Blob top="20%" left="6%" color="coral" size={200} shape={2} opacity={0.28} />
+      <Blob top="65%" left="80%" color="signal" size={180} shape={3} opacity={0.22} />
       <div className="relative px-6 py-10 max-w-2xl mx-auto">
         <StepNav comparisonId={id} currentIndex={2} furthestIndex={furthestStepIndex(status)} />
 

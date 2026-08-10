@@ -2,10 +2,9 @@
 
 import { useState } from 'react';
 
-// Per-property question row and add-question affordance. Rendered inside a
-// PropertyCard's detail rather than a page-level "compare all questions"
-// section, so each property's open questions live next to that property's
-// own cost/fit detail instead of a fourth 3-column grid.
+// Per-property question row and add-question affordance. Rendered by
+// OpenQuestions, the page-level "before applying, confirm" section, grouped
+// by property.
 export function QuestionRow({ comparisonId, question, onAnswered }) {
   const [answering, setAnswering] = useState(false);
   const [answerText, setAnswerText] = useState('');

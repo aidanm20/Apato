@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import MustHaves from './MustHaves';
 import DecisionStatus from './DecisionStatus';
-import { QuestionRow, AddQuestion } from './QuestionsPanel';
 import { labelForDimension } from '@/lib/priorityFit';
 import { PROPERTY_COLOR } from '@/lib/chartColors';
 
@@ -11,10 +10,11 @@ const CONFIDENCE_LABEL = { high: 'High confidence', medium: 'Medium confidence',
 
 // One property's whole story: a scannable summary (cost, fit score, top
 // advantage, decision status) that expands in place into the detail that's
-// genuinely per-property (must-haves, scoring breakdown, questions). Cost
-// and lifestyle comparisons live in page-level charts instead — the whole
-// point of a comparison chart is seeing all properties at once, which a
-// collapsed-by-default card can't offer.
+// genuinely per-property (must-haves, scoring breakdown). Cost, lifestyle,
+// and open questions live in page-level sections instead — the whole point
+// of a comparison chart (or a single "confirm before applying" box) is
+// seeing all properties at once, which a collapsed-by-default card can't
+// offer.
 export default function PropertyCard({
   comparisonId,
   property,
@@ -23,17 +23,14 @@ export default function PropertyCard({
   costLineItems,
   costSummary,
   score,
-  questions,
   decisionStatus,
   isBestFit = false,
   onDecisionChanged,
-  onQuestionsChanged,
 }) {
   const [expanded, setExpanded] = useState(false);
   const color = PROPERTY_COLOR[index % PROPERTY_COLOR.length];
   const optionLetter = String.fromCharCode(65 + index);
   const biggestUnknown = (costLineItems ?? []).find((i) => i.source === 'needs_confirmation');
-  const questionList = (questions ?? []).slice(0, 8);
 
   function toggleExpanded() {
     setExpanded((v) => !v);
@@ -150,20 +147,6 @@ export default function PropertyCard({
               )}
             </div>
           )}
-
-          <div>
-            <p className="font-display font-bold text-ink mb-2">Before applying, confirm</p>
-            {questionList.length === 0 && <p className="text-sm text-ink/60">No open questions.</p>}
-            {questionList.map((q) => (
-              <QuestionRow
-                key={q.id}
-                comparisonId={comparisonId}
-                question={q}
-                onAnswered={onQuestionsChanged}
-              />
-            ))}
-            <AddQuestion comparisonId={comparisonId} propertyId={property.id} onAdded={onQuestionsChanged} />
-          </div>
         </div>
       )}
     </div>

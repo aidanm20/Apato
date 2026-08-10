@@ -53,6 +53,7 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
   const [showMore, setShowMore] = useState(
     () => property.source !== 'manual' && (property.missing_fields ?? []).some((f) => MORE_DETAILS_FIELDS.includes(f))
   );
+  const [showFloorPlans, setShowFloorPlans] = useState(false);
   const color = PROPERTY_COLOR[index % PROPERTY_COLOR.length];
   const optionLetter = String.fromCharCode(65 + index);
 
@@ -205,6 +206,37 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
               Rent is a &ldquo;starting at&rdquo; estimate
             </label>
 
+            {property.rent_min != null && property.rent_max != null && property.rent_min !== property.rent_max && (
+              <div className="col-span-2 -mt-1.5">
+                <p className="text-xs text-ink/60">
+                  This building lists ${Number(property.rent_min).toLocaleString()}–${Number(property.rent_max).toLocaleString()}/mo
+                  across floor plans — rent above is the cheapest one.{' '}
+                  {Array.isArray(property.floor_plans) && property.floor_plans.length > 1 && (
+                    <button type="button" onClick={() => setShowFloorPlans((v) => !v)}
+                      className="font-semibold text-signal hover:underline">
+                      {showFloorPlans ? 'Hide floor plans' : 'See floor plans'}
+                    </button>
+                  )}
+                </p>
+                {showFloorPlans && Array.isArray(property.floor_plans) && (
+                  <ul className="mt-1.5 space-y-1">
+                    {property.floor_plans.map((fp, i) => (
+                      <li key={i} className="text-xs text-ink/70">
+                        {fp.name ?? `${fp.beds ?? '?'} bed / ${fp.baths ?? '?'} bath`}
+                        {fp.sqft ? ` · ${fp.sqft} sqft` : ''}
+                        {' · '}
+                        {fp.min_price != null
+                          ? fp.min_price === fp.max_price
+                            ? `$${Number(fp.min_price).toLocaleString()}/mo`
+                            : `$${Number(fp.min_price).toLocaleString()}–$${Number(fp.max_price).toLocaleString()}/mo`
+                          : 'Price not listed'}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
             <label>
               <span className="block text-xs text-ink/60 mb-0.5">Beds</span>
               <input className={inputClass(isMissing('beds'))} type="number" value={form.beds}
@@ -322,13 +354,6 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
             </div>
           )}
 
-          {property.source !== 'manual' && property.missing_fields?.length > 0 && (
-            <p className="text-xs text-ink bg-zest/25 border-2 border-ink rounded-xl px-3 py-2 mt-4">
-              Not found in the source: {property.missing_fields.join(', ')}. Fill in what you know, or leave blank —
-              we&rsquo;ll flag it as unconfirmed later instead of guessing.
-            </p>
-          )}
-
           {!property.user_confirmed && (
             <RLButton onClick={handleConfirm} disabled={saving} className="mt-4" size="md">
               {saving ? 'Saving...' : 'Confirm this is correct'}
@@ -340,8 +365,6 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
   );
 }
 
-function inputClass(missing) {
-  return `w-full border-2 rounded-xl px-2.5 py-2 focus:outline-none focus:border-signal ${
-    missing ? 'border-coral bg-coral/10 text-ink' : 'border-ink'
-  }`;
+function inputClass() {
+  return 'w-full border-2 border-ink rounded-xl px-2.5 py-2 focus:outline-none focus:border-signal';
 }

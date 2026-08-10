@@ -25,8 +25,6 @@ export default function Home() {
       <section className="relative overflow-hidden px-6 pt-14 pb-20 md:pt-20 md:pb-28">
         <Blob top="6%" left="88%" color="coral" size={380} opacity={0.9} />
         <Blob top="92%" left="8%" color="signal" size={340} shape={1} opacity={0.85} />
-        <Blob top="20%" left="4%" color="zest" size={200} shape={1} opacity={0.3} />
-        <Blob top="78%" left="70%" color="iris" size={220} opacity={0.28} />
 
         <div className="relative max-w-6xl mx-auto">
           <RaeSays className="mb-10 md:mb-14">I&rsquo;ll help you spot the trade-offs.</RaeSays>
@@ -70,7 +68,6 @@ export default function Home() {
       <section className="relative px-6 py-20 overflow-hidden">
         <Blob top="12%" left="10%" color="zest" size={300} opacity={0.55} />
         <Blob top="85%" left="92%" color="coral" size={180} shape={1} opacity={0.28} />
-        <Blob top="50%" left="60%" color="signal" size={150} opacity={0.2} />
         <h2 className="relative font-display font-extrabold text-2xl md:text-3xl text-center mb-12">
           How it works
         </h2>
@@ -108,8 +105,6 @@ export default function Home() {
         <section className="relative px-6 py-20 overflow-hidden">
           <Blob top="90%" left="85%" color="iris" size={360} opacity={0.65} />
           <Blob top="8%" left="6%" color="zest" size={190} shape={1} opacity={0.3} />
-          <Blob top="45%" left="18%" color="coral" size={140} opacity={0.18} />
-          <Blob top="20%" left="80%" color="signal" size={160} shape={1} opacity={0.22} />
           <div className="relative max-w-3xl mx-auto">
             <p className="text-sm text-ink/60 text-center mb-2 font-semibold">
               Static example, not your data &mdash; illustrative only
@@ -153,7 +148,6 @@ export default function Home() {
       <section className="relative px-6 py-20 border-t-2 border-ink bg-cream-raised overflow-hidden">
         <Blob top="10%" left="85%" color="coral" size={320} opacity={0.55} />
         <Blob top="88%" left="12%" color="iris" size={200} shape={1} opacity={0.28} />
-        <Blob top="55%" left="35%" color="zest" size={150} opacity={0.18} />
         <div className="relative max-w-xl mx-auto text-center">
           <h2 className="font-display font-extrabold text-2xl md:text-3xl mb-2">Ready to see which one fits?</h2>
           <p className="text-ink/70 mb-8">It takes a few minutes, and you can stop anytime.</p>

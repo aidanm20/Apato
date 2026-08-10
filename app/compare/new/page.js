@@ -78,8 +78,8 @@ function TaskChoiceScreen() {
     <main className="relative min-h-screen px-6 py-10 overflow-hidden">
       <Blob top="8%" left="88%" color="iris" size={340} opacity={0.65} />
       <Blob top="92%" left="10%" color="zest" size={320} shape={1} opacity={0.5} />
-      <Blob top="18%" left="8%" color="coral" size={200} shape={1} opacity={0.28} />
-      <Blob top="70%" left="78%" color="signal" size={220} opacity={0.25} />
+      <Blob top="18%" left="8%" color="coral" size={200} shape={2} opacity={0.28} />
+      <Blob top="70%" left="78%" color="signal" size={220} shape={3} opacity={0.25} />
 
       <div className="relative max-w-2xl mx-auto text-center">
         <div className="inline-block mb-6 text-left">
@@ -214,8 +214,8 @@ function ImportFlow({ mode, existingId }) {
     <main className="relative min-h-screen overflow-hidden">
       <Blob top="6%" left="90%" color="coral" size={300} opacity={0.45} />
       <Blob top="88%" left="8%" color="iris" size={260} shape={1} opacity={0.4} />
-      <Blob top="20%" left="6%" color="zest" size={180} shape={1} opacity={0.28} />
-      <Blob top="60%" left="82%" color="signal" size={190} opacity={0.25} />
+      <Blob top="20%" left="6%" color="zest" size={180} shape={2} opacity={0.28} />
+      <Blob top="60%" left="82%" color="signal" size={190} shape={3} opacity={0.25} />
       <div className="relative px-6 py-10 max-w-3xl mx-auto">
       {comparisonId && <StepNav comparisonId={comparisonId} currentIndex={0} furthestIndex={furthestStepIndex('draft')} />}
 

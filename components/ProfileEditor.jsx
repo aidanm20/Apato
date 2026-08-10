@@ -126,29 +126,31 @@ export default function ProfileEditor({ profile, onSave, onKeepTalking }) {
         </div>
       </ProfileCard>
 
-      <ProfileCard icon="transit" color="signal" title="Commute">
-        <input
-          className={`${fieldClass()} mb-2`}
-          placeholder="Main commute destination"
-          value={form.commute_destination_address}
-          onChange={(e) => update('commute_destination_address', e.target.value)}
-        />
-        <select
-          className={fieldClass('w-full')}
-          value={form.commute_mode}
-          onChange={(e) => update('commute_mode', e.target.value)}
-        >
-          <option value="">Travel mode not set</option>
-          {COMMUTE_MODES.map((m) => (
-            <option key={m} value={m}>{m}</option>
-          ))}
-        </select>
-      </ProfileCard>
-
       <ProfileCard icon="laundry" color="coral" title="Must-haves">
         <input className={fieldClass()}
           placeholder="Comma separated, e.g. laundry, parking"
           value={form.must_haves} onChange={(e) => update('must_haves', e.target.value)} />
+      </ProfileCard>
+
+      <ProfileCard icon="transit" color="signal" title="Commute" className="sm:col-span-2">
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            className={`${fieldClass()} sm:flex-1`}
+            placeholder="Main commute destination"
+            value={form.commute_destination_address}
+            onChange={(e) => update('commute_destination_address', e.target.value)}
+          />
+          <select
+            className={fieldClass('sm:w-56')}
+            value={form.commute_mode}
+            onChange={(e) => update('commute_mode', e.target.value)}
+          >
+            <option value="">Travel mode not set</option>
+            {COMMUTE_MODES.map((m) => (
+              <option key={m} value={m}>{m}</option>
+            ))}
+          </select>
+        </div>
       </ProfileCard>
 
       <ProfileCard icon="match" color="iris" title="What matters most" className="sm:col-span-2">
