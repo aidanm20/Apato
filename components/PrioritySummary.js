@@ -14,9 +14,12 @@ function fieldName(field) {
 }
 
 function requirementValue(requirement) {
-  if (requirement.field === 'elevator') return requirement.desired_value ? 'Needed' : 'Avoid';
-  if (requirement.field === 'laundry') return requirement.desired_value === 'in_unit' ? 'In-unit' : String(requirement.desired_value ?? 'Preferred');
-  return requirement.label;
+  if (requirement.kind === 'dealbreaker') return 'Hard no';
+  if (requirement.field === 'elevator') return requirement.strength === 'firm' ? 'Must-have' : 'Preferred';
+  if (requirement.field === 'laundry' && requirement.desired_value === 'in_unit') {
+    return requirement.strength === 'firm' ? 'In-unit · Must-have' : 'In-unit preferred';
+  }
+  return requirement.strength === 'firm' ? 'Must-have' : 'Preferred';
 }
 
 function preferenceValue(preference) {
@@ -25,10 +28,30 @@ function preferenceValue(preference) {
   return `${fieldName(preference.preferred)} over ${fieldName(other)}`;
 }
 
-export default function PrioritySummary({ profile, observations = [], updated = false }) {
-  const requirements = profile?.structured_requirements ?? [];
-  const preferences = profile?.pairwise_preferences ?? [];
-  const hasProfile = profile?.monthly_budget || profile?.commute_destination || requirements.length || preferences.length;
+function rowKey(label) {
+  return String(label).toLowerCase().replace(/\bonly\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+export function rowsFromProfile(profile) {
+  const rows = new Map();
+  const add = (label, value) => rows.set(rowKey(label), { label, value });
+
+  if (profile?.monthly_budget) add('Budget', `Up to ${money(profile.monthly_budget)}`);
+  if (profile?.commute_destination) add('Commute', profile.commute_destination);
+  for (const item of profile?.must_haves ?? []) add(item, 'Must-have');
+  for (const item of profile?.avoid_conditions ?? []) add(item, 'Hard no');
+  for (const requirement of profile?.structured_requirements ?? []) {
+    add(requirement.label || fieldName(requirement.field), requirementValue(requirement));
+  }
+  for (const preference of profile?.pairwise_preferences ?? []) {
+    add(`${fieldName(preference.left)} vs ${fieldName(preference.right)}`, preferenceValue(preference));
+  }
+
+  return [...rows.values()];
+}
+
+export default function PrioritySummary({ profile, updated = false }) {
+  const rows = rowsFromProfile(profile);
 
   return (
     <aside className={`mt-7 text-left rounded-2xl border-2 border-ink bg-cream-raised p-4 shadow-[var(--shadow-sticker)] transition ${updated ? 'ring-4 ring-signal/25' : ''}`}>
@@ -37,27 +60,17 @@ export default function PrioritySummary({ profile, observations = [], updated = 
         <span className="text-[11px] font-bold uppercase tracking-wide text-ink/45">Live profile</span>
       </div>
 
-      {!hasProfile && <p className="text-sm text-ink/55">Tell Rae what matters; this updates as you talk.</p>}
-
-      <div className="flex flex-wrap gap-2">
-        {profile?.monthly_budget && <span className="rounded-full border-2 border-ink bg-zest px-3 py-1.5 text-xs font-bold">Budget · {money(profile.monthly_budget)}</span>}
-        {profile?.commute_destination && <span className="rounded-full border-2 border-ink bg-zest px-3 py-1.5 text-xs font-bold">Commute · {profile.commute_destination}</span>}
-        {requirements.map((requirement) => (
-          <span key={requirement.id} className="rounded-full border-2 border-ink bg-cream px-3 py-1.5 text-xs font-bold">
-            {fieldName(requirement.field)} · {requirementValue(requirement)} · {requirement.strength === 'firm' ? 'Must-have' : 'Flexible'}
-          </span>
-        ))}
-        {preferences.map((preference) => (
-          <span key={preference.id} className="rounded-full border-2 border-ink bg-cream px-3 py-1.5 text-xs font-bold">
-            {preferenceValue(preference)}
-          </span>
-        ))}
-      </div>
-
-      {observations.length > 0 && (
-        <div className="mt-4 border-t-2 border-ink/15 pt-3 space-y-1.5">
-          {observations.map((observation) => <p key={observation} className="text-xs leading-relaxed text-ink/65">{observation}</p>)}
-        </div>
+      {rows.length === 0 ? (
+        <p className="text-sm text-ink/55">Your priorities will appear here and update as you talk.</p>
+      ) : (
+        <dl className="divide-y-2 divide-ink/10 border-t-2 border-ink/10">
+          {rows.map((row) => (
+            <div key={`${row.label}-${row.value}`} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-4 py-2.5 text-sm">
+              <dt className="font-bold text-ink/70">{row.label}</dt>
+              <dd className="text-right font-semibold text-ink">{row.value}</dd>
+            </div>
+          ))}
+        </dl>
       )}
     </aside>
   );

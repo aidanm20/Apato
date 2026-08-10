@@ -8,7 +8,7 @@ import {
   adaptiveResultForAction,
   recordQuestionAsked,
 } from '@/lib/adaptiveQuestion';
-import { renderObservations } from '@/lib/ai/raeDecisionCopy';
+import { renderFirstTurnMessages, renderObservations } from '@/lib/ai/raeDecisionCopy';
 import { DecisionStateSchema, ExplainResultSchema, PropertyFactStateSchema } from '@/lib/ai/contracts';
 
 function confirmed(value) {
@@ -86,7 +86,7 @@ describe('comparison decision vertical slice', () => {
       expect.objectContaining({ property_id: 'B', field: 'elevator', classification: 'verification_unknown' }),
     ]);
     expect(analysis.interventions.some((item) => item.type === 'ask_user' && item.unknown_items.length)).toBe(false);
-    expect(renderObservations(analysis)).toContain('B doesn’t confirm an elevator. I’ll flag that as a must-check.');
+    expect(renderObservations(analysis)).toContain('B doesn’t confirm an elevator, so I’ll flag that as a must-check.');
   });
 
   it('groups multiple verification unknowns into one silent observation', () => {
@@ -121,6 +121,20 @@ describe('comparison decision vertical slice', () => {
     expect(renderObservations(analysis)).toContain('A misses your elevator must-have, so I’d treat it as a poor fit for now.');
   });
 
+  it('opens with Rae\'s analysis and one decision question instead of asking the renter to start', () => {
+    const messages = renderFirstTurnMessages({
+      propertyCount: 3,
+      observations: ['A misses your elevator must-have, so I’d treat it as a poor fit for now.'],
+      questionMessage: 'C costs $180 more but saves 14 minutes each way. Which matters more?',
+    });
+
+    expect(messages).toEqual([
+      'Hi, I’m Rae. I’ve reviewed all three options and what matters to you.',
+      'A misses your elevator must-have, so I’d treat it as a poor fit for now. C costs $180 more but saves 14 minutes each way. Which matters more?',
+    ]);
+    expect(messages.join(' ')).not.toMatch(/anything else|tell me what matters/i);
+  });
+
   it('only asks to loosen a firm rule when every option conflicts, and the flexible chip really patches it', () => {
     const input = fixture();
     input.properties.forEach((property) => {
@@ -135,7 +149,7 @@ describe('comparison decision vertical slice', () => {
     const state = applyQuestionOption(recordQuestionAsked(input.state, question), question, flexible);
     const rerun = analyzeComparison({ ...input, profile, state });
 
-    expect(question.message).toBe('Both are walk-ups, which hits one of your hard nos. Keep that rule, or compare them anyway?');
+    expect(question.message).toBe('Both are walk-ups, which hits one of your hard nos; keep that rule, or compare them anyway?');
     expect(profile.structured_requirements[0].strength).toBe('preference');
     expect(rerun.confirmed_conflicts).toEqual([]);
     expect(rerun.interventions.some((item) => item.type === 'ask_user')).toBe(false);

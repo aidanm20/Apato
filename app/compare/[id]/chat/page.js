@@ -9,14 +9,15 @@ import RaeSays from '@/components/RaeSays';
 import ProgressBar from '@/components/ProgressBar';
 import Blob from '@/components/Blob';
 import IconBadge from '@/components/IconBadge';
+import PrioritySummary from '@/components/PrioritySummary';
 import { furthestStepIndex } from '@/lib/steps';
+import { profileHasDecisionInputs } from '@/lib/wizardProfile';
 
 // The fixed wizard: a handful of the questions almost everyone needs to
 // answer, each as its own full-screen graphic page, before Rae takes over
-// with the adaptive, property-specific follow-ups. Answers are folded into
-// one message and handed to the same chat endpoint the open conversation
-// uses, so the trade-off engine has a real profile to reason about instead
-// of immediately declaring "nothing to ask."
+// with the adaptive, property-specific follow-ups. These answers are saved
+// directly into the Live Profile; they are not rendered as a synthetic chat
+// message. Rae then runs the comparison analysis and opens the conversation.
 const WIZARD_QUESTIONS = [
   {
     id: 'budget',
@@ -104,12 +105,12 @@ export default function ChatPage() {
   const [skipBusy, setSkipBusy] = useState(false);
   const [error, setError] = useState('');
   const [profile, setProfile] = useState(null);
-  const [observations, setObservations] = useState([]);
   const [profileUpdated, setProfileUpdated] = useState(false);
   const [readyForResults, setReadyForResults] = useState(false);
   const initializedRef = useRef(false);
   const lastMessageRef = useRef(null);
   const scrollContainerRef = useRef(null);
+  const optimisticIdRef = useRef(0);
 
   const handleResponse = useCallback((data) => {
     if (data.profile) {
@@ -119,7 +120,6 @@ export default function ChatPage() {
         window.setTimeout(() => setProfileUpdated(false), 1200);
       }
     }
-    setObservations(data.observations ?? []);
     setReadyForResults(Boolean(data.ready_for_results));
 
     // Rae drives the conversation, so every turn should leave a visible line
@@ -131,9 +131,22 @@ export default function ChatPage() {
 
     const additions = [];
     if (data.acknowledgement) additions.push({ role: 'assistant', content: data.acknowledgement });
-    if (speaksThisTurn && data.message && data.message !== lastMessageRef.current) {
-      additions.push({ role: 'assistant', content: data.message, options: data.options });
-      lastMessageRef.current = data.message;
+    const responseMessages = data.opening_messages?.length
+      ? data.opening_messages
+      : data.message
+        ? [data.message]
+        : [];
+    if (speaksThisTurn) {
+      for (const [index, message] of responseMessages.entries()) {
+        if (message !== lastMessageRef.current) {
+          additions.push({
+            role: 'assistant',
+            content: message,
+            options: index === responseMessages.length - 1 ? data.options : null,
+          });
+          lastMessageRef.current = message;
+        }
+      }
     }
     if (!additions.length && !willNavigateAway) {
       additions.push({ role: 'assistant', content: 'Got it — updating the comparison.' });
@@ -181,9 +194,12 @@ export default function ChatPage() {
         if (!response.ok) throw new Error(data.error);
         setStatus(data.status ?? 'draft');
         setProfile(data.profile ?? null);
-        setObservations(data.observations ?? []);
+        const shouldInitialize = !data.history?.length
+          && (profileHasDecisionInputs(data.profile) || data.bootstrap_profile_answers);
         if (data.history?.length) {
           setHistory(data.history);
+          setWizardDone(true);
+        } else if (shouldInitialize) {
           setWizardDone(true);
         }
         if (data.current_question) {
@@ -191,12 +207,18 @@ export default function ChatPage() {
           lastMessageRef.current = data.current_question.message ?? null;
         }
         setHistoryLoaded(true);
+        if (shouldInitialize) {
+          send({
+            initialize: true,
+            ...(data.bootstrap_profile_answers ? { profileAnswers: data.bootstrap_profile_answers } : {}),
+          });
+        }
       })
       .catch((err) => {
         setError(err.message);
         setHistoryLoaded(true);
       });
-  }, [id]);
+  }, [id, send]);
 
   useEffect(() => {
     // Scroll the transcript itself, not the page — scrollIntoView() can walk
@@ -226,16 +248,7 @@ export default function ChatPage() {
 
   function finishWizard() {
     setWizardDone(true);
-    const text = WIZARD_QUESTIONS
-      .map((q) => {
-        const v = answers[q.id];
-        if (!v || (Array.isArray(v) && v.length === 0)) return null;
-        return q.toMessage(v);
-      })
-      .filter(Boolean)
-      .join(' ');
-    if (text) setHistory((current) => [...current, { role: 'user', content: text }]);
-    send({ message: text || undefined });
+    send({ profileAnswers: answers, initialize: true });
   }
 
   async function handleSkip() {
@@ -253,16 +266,27 @@ export default function ChatPage() {
   }
 
   async function choose(option) {
-    setHistory((current) => [...current, { role: 'user', content: option.label }]);
-    await send({ choiceId: option.id });
+    if (busy) return;
+    optimisticIdRef.current += 1;
+    const optimisticId = `choice-${optimisticIdRef.current}-${option.id}`;
+    setHistory((current) => [...current, { role: 'user', content: option.label, optimisticId }]);
+    const result = await send({ choiceId: option.id });
+    if (!result) {
+      setHistory((current) => current.filter((message) => message.optimisticId !== optimisticId));
+    }
   }
 
   async function submitFreeText() {
     const message = input.trim();
     if (!message || busy) return;
     setInput('');
-    setHistory((current) => [...current, { role: 'user', content: message }]);
-    await send({ message });
+    optimisticIdRef.current += 1;
+    const optimisticId = `text-${optimisticIdRef.current}`;
+    setHistory((current) => [...current, { role: 'user', content: message, optimisticId }]);
+    const result = await send({ message });
+    if (!result) {
+      setHistory((current) => current.filter((item) => item.optimisticId !== optimisticId));
+    }
   }
 
   if (!historyLoaded) {
@@ -299,14 +323,11 @@ export default function ChatPage() {
         <StepNav comparisonId={id} currentIndex={1} furthestIndex={furthestStepIndex(status)} />
 
         <div className="text-center mb-4">
-          <h1 className="font-display font-extrabold text-2xl mb-1">Anything else we should know?</h1>
-          <p className="text-sm text-ink/60">We only ask what could actually change your decision.</p>
+          <h1 className="font-display font-extrabold text-2xl mb-1">Rae is comparing your options</h1>
+          <p className="text-sm text-ink/60">She’s reviewed your listings and priorities, and only asks when your judgment adds value.</p>
         </div>
 
         <div ref={scrollContainerRef} className="flex-1 overflow-y-auto space-y-3 pb-4">
-          {history.length === 0 && !busy && (
-            <div className="inline-block text-left"><RaeSays>Tell me what matters, and I’ll keep the profile in sync.</RaeSays></div>
-          )}
           {history.map((message, i) => (
             <div key={i} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div
@@ -340,7 +361,7 @@ export default function ChatPage() {
         <div className="flex gap-2 mb-2">
           <input
             className="flex-1 border-2 border-ink bg-cream-raised rounded-full px-4 py-2 text-sm focus:outline-none focus:border-signal"
-            placeholder={question ? 'Answer in your own words…' : 'Tell Rae what matters…'}
+            placeholder={question ? 'Answer in your own words…' : 'Update a priority or add context…'}
             value={input}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={(event) => event.key === 'Enter' && submitFreeText()}
@@ -356,7 +377,9 @@ export default function ChatPage() {
             {readyForResults ? 'View results' : 'See results now'}
           </button>
 
-          {history.length > 0 && (
+          <PrioritySummary profile={profile} updated={profileUpdated} />
+
+          {history.some((message) => message.role === 'user') && (
             <p className="text-xs text-ink/40 mt-4">{history.filter((message) => message.role === 'user').length} input(s) used in this comparison</p>
           )}
         </div>
