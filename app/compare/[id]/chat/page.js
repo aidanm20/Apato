@@ -9,7 +9,6 @@ import RaeSays from '@/components/RaeSays';
 import ProgressBar from '@/components/ProgressBar';
 import Blob from '@/components/Blob';
 import IconBadge from '@/components/IconBadge';
-import PrioritySummary from '@/components/PrioritySummary';
 import { furthestStepIndex } from '@/lib/steps';
 
 // The fixed wizard: a handful of the questions almost everyone needs to
@@ -356,8 +355,6 @@ export default function ChatPage() {
           <button type="button" onClick={() => send({ seeResults: true })} disabled={busy} className="text-sm font-semibold text-ink/60 hover:underline disabled:opacity-40">
             {readyForResults ? 'View results' : 'See results now'}
           </button>
-
-          <PrioritySummary profile={profile} observations={observations} updated={profileUpdated} />
 
           {history.length > 0 && (
             <p className="text-xs text-ink/40 mt-4">{history.filter((message) => message.role === 'user').length} input(s) used in this comparison</p>

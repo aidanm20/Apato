@@ -6,7 +6,6 @@ import RLButton from '@/components/RLButton';
 import Blob from '@/components/Blob';
 import { furthestStepIndex } from '@/lib/steps';
 import { PROPERTY_COLOR } from '@/lib/chartColors';
-import CaseStatus from '@/components/CaseStatus';
 
 const STATUS_CTA = {
   draft: { href: (id) => `/compare/${id}/chat`, label: 'Start the Conversation' },
@@ -47,7 +46,6 @@ export default async function ComparisonOverviewPage({ params }) {
       <StepNav comparisonId={id} currentIndex={0} furthestIndex={furthestStepIndex(comparison.status)} />
       <div className="flex items-start justify-between gap-4 flex-wrap mb-1">
         <h1 className="font-display font-extrabold text-2xl">{isSingle ? 'Listing Imported' : 'Properties Imported'}</h1>
-        <CaseStatus comparisonId={id} status={comparison.case_status} />
       </div>
       <p className="text-ink/70 mb-8">
         {isSingle
