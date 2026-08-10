@@ -5,6 +5,7 @@ const EDITABLE_FIELDS = [
   'commute_destination_address', 'commute_mode', 'household', 'has_pet', 'pet_details',
   'needs_parking', 'monthly_budget', 'movein_budget', 'must_haves', 'priorities',
   'avoid_conditions', 'detail_level', 'free_text_notes', 'confirmed',
+  'structured_requirements', 'pairwise_preferences',
 ];
 
 export async function GET(request, { params }) {

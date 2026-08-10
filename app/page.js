@@ -23,22 +23,19 @@ export default function Home() {
     <main className="flex flex-col">
       {/* Hero */}
       <section className="relative overflow-hidden px-6 pt-14 pb-20 md:pt-20 md:pb-28">
-        <Blob position="top-right" color="coral" size={380} opacity={0.9} />
-        <Blob position="bottom-left" color="signal" size={340} shape={1} opacity={0.85} />
+        <Blob top="6%" left="88%" color="coral" size={380} opacity={0.9} />
+        <Blob top="92%" left="8%" color="signal" size={340} shape={1} opacity={0.85} />
 
         <div className="relative max-w-6xl mx-auto">
-          <RaeSays className="mb-6">I&rsquo;ll help you spot the trade-offs.</RaeSays>
+          <RaeSays className="mb-10 md:mb-14">I&rsquo;ll help you spot the trade-offs.</RaeSays>
 
-          <div className="grid md:grid-cols-2 gap-12 md:gap-16 items-center">
+          <div className="grid md:grid-cols-2 gap-14 md:gap-16 items-center">
             <div>
-              <p className="uppercase tracking-wide text-xs font-bold text-ink/65 mb-4">
-                This is not another apartment-search website
-              </p>
-              <h1 className="font-display font-extrabold text-4xl md:text-5xl text-ink max-w-xl mb-4 leading-[1.05]">
+              <h1 className="font-display font-extrabold text-4xl md:text-5xl text-ink max-w-xl mb-6 leading-[1.15]">
                 Already found a few properties?<br />
                 <span className="rl-underline">Let&rsquo;s see which one fits.</span>
               </h1>
-              <p className="text-ink/75 max-w-md mb-8 text-lg">
+              <p className="text-ink/75 max-w-md mb-10 text-lg leading-relaxed">
                 Import what you&rsquo;ve already found from Zillow, StreetEasy, a broker,
                 or anywhere else &mdash; we&rsquo;ll handle the real costs, commute, and
                 fit from there.
@@ -59,8 +56,8 @@ export default function Home() {
       <section className="px-6 py-14 border-y-2 border-ink bg-cream-raised">
         <div className="max-w-2xl mx-auto text-center">
           <p className="text-lg md:text-xl text-ink leading-relaxed">
-            You didn&rsquo;t need another app to <em className="not-italic font-bold">find</em> an
-            apartment &mdash; you already did that part. You needed something to tell you
+            You didn&rsquo;t need another app to <em className="not-italic font-bold">find</em>{" "}
+            an apartment &mdash; you already did that part. You needed something to tell you
             which one to actually sign for, instead of a spreadsheet of guesses and a
             gut feeling at 1am.
           </p>
@@ -69,7 +66,8 @@ export default function Home() {
 
       {/* How it works */}
       <section className="relative px-6 py-20 overflow-hidden">
-        <Blob position="top-left" color="zest" size={300} opacity={0.6} />
+        <Blob top="12%" left="10%" color="zest" size={300} opacity={0.55} />
+        <Blob top="85%" left="92%" color="coral" size={180} shape={1} opacity={0.28} />
         <h2 className="relative font-display font-extrabold text-2xl md:text-3xl text-center mb-12">
           How it works
         </h2>
@@ -105,7 +103,8 @@ export default function Home() {
       {/* Sample teaser */}
       {winner && (
         <section className="relative px-6 py-20 overflow-hidden">
-          <Blob position="bottom-right" color="iris" size={360} opacity={0.7} />
+          <Blob top="90%" left="85%" color="iris" size={360} opacity={0.65} />
+          <Blob top="8%" left="6%" color="zest" size={190} shape={1} opacity={0.3} />
           <div className="relative max-w-3xl mx-auto">
             <p className="text-sm text-ink/60 text-center mb-2 font-semibold">
               Static example, not your data &mdash; illustrative only
@@ -147,7 +146,8 @@ export default function Home() {
 
       {/* Closing CTA */}
       <section className="relative px-6 py-20 border-t-2 border-ink bg-cream-raised overflow-hidden">
-        <Blob position="top-right" color="coral" size={320} opacity={0.6} />
+        <Blob top="10%" left="85%" color="coral" size={320} opacity={0.55} />
+        <Blob top="88%" left="12%" color="iris" size={200} shape={1} opacity={0.28} />
         <div className="relative max-w-xl mx-auto text-center">
           <h2 className="font-display font-extrabold text-2xl md:text-3xl mb-2">Ready to see which one fits?</h2>
           <p className="text-ink/70 mb-8">It takes a few minutes, and you can stop anytime.</p>

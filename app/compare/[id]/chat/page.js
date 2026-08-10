@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import StepNav from '@/components/StepNav';
 import Chip from '@/components/Chip';
@@ -12,9 +12,11 @@ import IconBadge from '@/components/IconBadge';
 import { furthestStepIndex } from '@/lib/steps';
 
 // The fixed wizard: a handful of the questions almost everyone needs to
-// answer, each as its own full-screen graphic page. Anything left unresolved
-// after this falls into the open AI conversation below, which asks only
-// property-specific follow-ups.
+// answer, each as its own full-screen graphic page, before Rae takes over
+// with the adaptive, property-specific follow-ups. Answers are folded into
+// one message and handed to the same chat endpoint the open conversation
+// uses, so the trade-off engine has a real profile to reason about instead
+// of immediately declaring "nothing to ask."
 const WIZARD_QUESTIONS = [
   {
     id: 'budget',
@@ -89,8 +91,9 @@ const WIZARD_QUESTIONS = [
 export default function ChatPage() {
   const { id } = useParams();
   const router = useRouter();
-  const [messages, setMessages] = useState([]);
+  const [history, setHistory] = useState([]);
   const [historyLoaded, setHistoryLoaded] = useState(false);
+  const [question, setQuestion] = useState(null);
   const [status, setStatus] = useState('draft');
   const [wizardStep, setWizardStep] = useState(0);
   const [wizardDone, setWizardDone] = useState(false);
@@ -99,55 +102,110 @@ export default function ChatPage() {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [skipBusy, setSkipBusy] = useState(false);
-  const [done, setDone] = useState(false);
   const [error, setError] = useState('');
-  const startedRef = useRef(false);
-  const bottomRef = useRef(null);
+  const [profile, setProfile] = useState(null);
+  const [observations, setObservations] = useState([]);
+  const [profileUpdated, setProfileUpdated] = useState(false);
+  const [readyForResults, setReadyForResults] = useState(false);
+  const initializedRef = useRef(false);
+  const lastMessageRef = useRef(null);
+  const scrollContainerRef = useRef(null);
 
-  useEffect(() => {
-    if (startedRef.current) return;
-    startedRef.current = true;
+  const handleResponse = useCallback((data) => {
+    if (data.profile) {
+      setProfile(data.profile);
+      if (data.acknowledgement) {
+        setProfileUpdated(true);
+        window.setTimeout(() => setProfileUpdated(false), 1200);
+      }
+    }
+    setObservations(data.observations ?? []);
+    setReadyForResults(Boolean(data.ready_for_results));
 
-    fetch(`/api/comparisons/${id}/chat`)
-      .then((r) => r.json())
-      .then((data) => {
-        setStatus(data.status ?? 'draft');
-        if (data.history?.length) {
-          setMessages(data.history);
-          setWizardDone(true);
-        }
-        setHistoryLoaded(true);
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+    // Rae drives the conversation, so every turn should leave a visible line
+    // from her — an acknowledgement of what you said, her next question, or
+    // (failing either of those) a plain confirmation that she's on it.
+    const willNavigateAway = (data.next_action === 'show_results' && data.auto_navigate)
+      || data.next_action === 'request_listing_confirmation';
+    const speaksThisTurn = data.next_action === 'ask_question' || data.next_action === 'show_results';
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+    const additions = [];
+    if (data.acknowledgement) additions.push({ role: 'assistant', content: data.acknowledgement });
+    if (speaksThisTurn && data.message && data.message !== lastMessageRef.current) {
+      additions.push({ role: 'assistant', content: data.message, options: data.options });
+      lastMessageRef.current = data.message;
+    }
+    if (!additions.length && !willNavigateAway) {
+      additions.push({ role: 'assistant', content: 'Got it — updating the comparison.' });
+    }
+    if (additions.length) setHistory((current) => [...current, ...additions]);
 
-  async function sendTurn(message) {
+    if (data.next_action === 'show_results' && data.auto_navigate) {
+      router.push(`/compare/${id}/results`);
+      return;
+    }
+    if (data.next_action === 'request_listing_confirmation') {
+      router.push(`/compare/new?mode=compare&caseId=${id}`);
+      return;
+    }
+    setQuestion(data.next_action === 'ask_question' ? data : data.current_question ?? null);
+  }, [id, router]);
+
+  const send = useCallback(async (payload) => {
     setBusy(true);
     setError('');
-    if (message) {
-      setMessages((prev) => [...prev, { role: 'user', content: message }]);
-    }
     try {
-      const res = await fetch(`/api/comparisons/${id}/chat`, {
+      const response = await fetch(`/api/comparisons/${id}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message }),
+        body: JSON.stringify(payload),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      setMessages((prev) => [...prev, data.message]);
-      setDone(data.done);
-      setStatus('conversation');
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error);
+      handleResponse(data);
+      return data;
     } catch (err) {
       setError(err.message);
+      return null;
     } finally {
       setBusy(false);
     }
-  }
+  }, [handleResponse, id]);
+
+  useEffect(() => {
+    if (initializedRef.current) return;
+    initializedRef.current = true;
+    fetch(`/api/comparisons/${id}/chat`)
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error);
+        setStatus(data.status ?? 'draft');
+        setProfile(data.profile ?? null);
+        setObservations(data.observations ?? []);
+        if (data.history?.length) {
+          setHistory(data.history);
+          setWizardDone(true);
+        }
+        if (data.current_question) {
+          setQuestion(data.current_question);
+          lastMessageRef.current = data.current_question.message ?? null;
+        }
+        setHistoryLoaded(true);
+      })
+      .catch((err) => {
+        setError(err.message);
+        setHistoryLoaded(true);
+      });
+  }, [id]);
+
+  useEffect(() => {
+    // Scroll the transcript itself, not the page — scrollIntoView() can walk
+    // up to the document and scroll the sticky site header out of view.
+    const container = scrollContainerRef.current;
+    if (container) {
+      container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+    }
+  }, [history]);
 
   function recordAnswer(questionId, value) {
     setAnswers((prev) => ({ ...prev, [questionId]: value }));
@@ -176,7 +234,8 @@ export default function ChatPage() {
       })
       .filter(Boolean)
       .join(' ');
-    sendTurn(text || null);
+    if (text) setHistory((current) => [...current, { role: 'user', content: text }]);
+    send({ message: text || undefined });
   }
 
   async function handleSkip() {
@@ -193,17 +252,21 @@ export default function ChatPage() {
     }
   }
 
-  function handleSend() {
-    if (!input.trim() || busy) return;
-    const text = input.trim();
-    setInput('');
-    sendTurn(text);
+  async function choose(option) {
+    setHistory((current) => [...current, { role: 'user', content: option.label }]);
+    await send({ choiceId: option.id });
   }
 
-  const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
+  async function submitFreeText() {
+    const message = input.trim();
+    if (!message || busy) return;
+    setInput('');
+    setHistory((current) => [...current, { role: 'user', content: message }]);
+    await send({ message });
+  }
 
   if (!historyLoaded) {
-    return <main className="min-h-screen px-6 py-10 max-w-2xl mx-auto text-sm text-ink/60">Loading...</main>;
+    return <main className="min-h-screen px-6 py-10 max-w-2xl lg:max-w-3xl xl:max-w-4xl mx-auto text-sm text-ink/60">Loading...</main>;
   }
 
   if (!wizardDone) {
@@ -227,80 +290,76 @@ export default function ChatPage() {
   }
 
   return (
-    <main className="relative h-screen overflow-hidden">
-      <Blob position="top-right" color="signal" size={280} opacity={0.4} />
-      <Blob position="bottom-left" color="coral" size={240} shape={1} opacity={0.35} />
-      <Blob position="top-left" color="zest" size={180} shape={1} opacity={0.25} />
-      <div className="relative px-6 py-8 max-w-2xl mx-auto flex flex-col h-full">
-      <StepNav comparisonId={id} currentIndex={1} furthestIndex={furthestStepIndex(status)} />
-      <h1 className="font-display font-extrabold text-xl mb-1">Anything else we should know?</h1>
-      <p className="text-sm text-ink/60 mb-4">
-        We only ask what could actually change your decision.
-      </p>
+    <main className="relative flex-1 min-h-0 overflow-hidden">
+      <Blob top="8%" left="88%" color="signal" size={300} opacity={0.42} />
+      <Blob top="90%" left="10%" color="coral" size={260} shape={1} opacity={0.38} />
+      <Blob top="20%" left="6%" color="zest" size={190} shape={2} opacity={0.24} />
+      <Blob top="65%" left="80%" color="iris" size={200} shape={3} opacity={0.22} />
+      <div className="relative px-6 py-8 max-w-2xl lg:max-w-3xl xl:max-w-4xl mx-auto flex flex-col h-full">
+        <StepNav comparisonId={id} currentIndex={1} furthestIndex={furthestStepIndex(status)} />
 
-      <div className="flex-1 overflow-y-auto space-y-3 pb-4">
-        {messages.map((m, i) => (
-          <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div
-              className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed border-2 border-ink ${
-                m.role === 'user'
-                  ? 'bg-iris text-white rounded-br-sm'
-                  : 'bg-cream-raised text-ink rounded-bl-sm'
-              }`}
-            >
-              {m.content}
+        <div className="text-center mb-4">
+          <h1 className="font-display font-extrabold text-2xl mb-1">Anything else we should know?</h1>
+          <p className="text-sm text-ink/60">We only ask what could actually change your decision.</p>
+        </div>
+
+        <div ref={scrollContainerRef} className="flex-1 overflow-y-auto space-y-3 pb-4">
+          {history.length === 0 && !busy && (
+            <div className="inline-block text-left"><RaeSays>Tell me what matters, and I’ll keep the profile in sync.</RaeSays></div>
+          )}
+          {history.map((message, i) => (
+            <div key={i} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+              <div
+                className={`max-w-[80%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed border-2 border-ink ${
+                  message.role === 'user'
+                    ? 'bg-iris text-white rounded-br-sm'
+                    : 'bg-cream-raised text-ink rounded-bl-sm'
+                }`}
+              >
+                {message.content}
+              </div>
             </div>
-          </div>
-        ))}
-        {busy && (
-          <div className="flex justify-start">
-            <div className="bg-cream-raised border-2 border-ink rounded-2xl rounded-bl-sm px-3.5 py-2.5 flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-ink/40 animate-pulse [animation-delay:-0.3s]" />
-              <span className="w-1.5 h-1.5 rounded-full bg-ink/40 animate-pulse [animation-delay:-0.15s]" />
-              <span className="w-1.5 h-1.5 rounded-full bg-ink/40 animate-pulse" />
-            </div>
-          </div>
-        )}
-        <div ref={bottomRef} />
-      </div>
-
-      {error && (
-        <p className="text-sm text-ink bg-coral/15 border-2 border-coral rounded-xl px-3 py-2 mb-2">{error}</p>
-      )}
-
-      {done ? (
-        <RLButton onClick={() => router.push(`/compare/${id}/profile`)}>
-          Review What We Understood
-        </RLButton>
-      ) : (
-        <div>
-          {lastAssistant?.options?.length > 0 && (
-            <div className="flex flex-wrap gap-2 mb-2">
-              {lastAssistant.options.map((opt) => (
-                <Chip key={opt} label={opt} onClick={() => sendTurn(opt)} disabled={busy} />
-              ))}
+          ))}
+          {busy && (
+            <div className="flex justify-start">
+              <div className="bg-cream-raised border-2 border-ink rounded-2xl rounded-bl-sm px-3.5 py-2.5 flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-ink/40 animate-pulse [animation-delay:-0.3s]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-ink/40 animate-pulse [animation-delay:-0.15s]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-ink/40 animate-pulse" />
+              </div>
             </div>
           )}
-          <div className="flex gap-2 mb-2">
-            <input
-              className="flex-1 border-2 border-ink bg-cream-raised rounded-full px-4 py-2 text-sm focus:outline-none focus:border-signal"
-              placeholder="Type your answer..."
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-              disabled={busy}
-            />
-            <RLButton onClick={handleSend} disabled={busy || !input.trim()}>Send</RLButton>
-          </div>
-          <button
-            onClick={handleSkip}
-            disabled={skipBusy}
-            className="text-xs text-ink/50 hover:underline disabled:opacity-50"
-          >
-            Skip — fill in the profile myself
-          </button>
         </div>
-      )}
+
+        {question?.options?.length > 0 && (
+          <div className="flex flex-wrap gap-2 mb-2">
+            {question.options.map((option) => <Chip key={option.id} label={option.label} onClick={() => choose(option)} disabled={busy} />)}
+          </div>
+        )}
+
+        <div className="flex gap-2 mb-2">
+          <input
+            className="flex-1 border-2 border-ink bg-cream-raised rounded-full px-4 py-2 text-sm focus:outline-none focus:border-signal"
+            placeholder={question ? 'Answer in your own words…' : 'Tell Rae what matters…'}
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            onKeyDown={(event) => event.key === 'Enter' && submitFreeText()}
+            disabled={busy}
+          />
+          <RLButton onClick={submitFreeText} disabled={busy || !input.trim()}>Send</RLButton>
+        </div>
+
+        {error && <p className="text-sm text-coral font-semibold mb-2">{error}</p>}
+
+        <div className="text-center">
+          <button type="button" onClick={() => send({ seeResults: true })} disabled={busy} className="text-sm font-semibold text-ink/60 hover:underline disabled:opacity-40">
+            {readyForResults ? 'View results' : 'See results now'}
+          </button>
+
+          {history.length > 0 && (
+            <p className="text-xs text-ink/40 mt-4">{history.filter((message) => message.role === 'user').length} input(s) used in this comparison</p>
+          )}
+        </div>
       </div>
     </main>
   );
@@ -361,8 +420,8 @@ function WizardStep({
 
   return (
     <main className="relative min-h-screen px-6 py-8 overflow-hidden flex flex-col">
-      <Blob position="top-right" color={q.color === 'zest' ? 'iris' : 'zest'} size={320} opacity={0.55} />
-      <Blob position="bottom-left" color={q.color} size={280} shape={1} opacity={0.5} />
+      <Blob top="8%" left="88%" color={q.color === 'zest' ? 'iris' : 'zest'} size={320} opacity={0.55} />
+      <Blob top="90%" left="10%" color={q.color} size={280} shape={1} opacity={0.5} />
 
       <StepNav comparisonId={id} currentIndex={1} furthestIndex={furthestStepIndex(status)} />
 
@@ -374,7 +433,7 @@ function WizardStep({
         </div>
 
         <IconBadge icon={q.icon} color={q.color} size={40} />
-        <h1 className="font-display font-extrabold text-3xl mt-3 mb-1">
+        <h1 className="font-display font-extrabold text-3xl mt-3 mb-3">
           <span className="rl-underline">{q.title}</span>
         </h1>
         {q.subtitle && <p className="text-ink/60 text-sm mb-6">{q.subtitle}</p>}
@@ -430,7 +489,7 @@ function WizardStep({
 
           {isChoice && (
             <input
-              className="w-full border-2 border-ink bg-cream-raised rounded-full px-4 py-2.5 text-sm text-center focus:outline-none focus:border-signal"
+              className="w-full max-w-[220px] border-2 border-ink bg-cream-raised rounded-full px-4 py-2.5 text-sm text-center focus:outline-none focus:border-signal"
               placeholder={q.placeholder}
               value={textDraft}
               onChange={(e) => setTextDraft(e.target.value)}

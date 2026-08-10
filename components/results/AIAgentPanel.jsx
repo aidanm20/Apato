@@ -28,7 +28,14 @@ export default function AIAgentPanel({ comparisonId }) {
         body: JSON.stringify({ message: text }),
       });
       const data = await res.json();
-      setMessages((prev) => [...prev, { role: 'assistant', content: res.ok ? data.reply : `Error: ${data.error}` }]);
+      const content = res.ok
+        ? [data.answer, data.uncertainty_note].filter(Boolean).join(' ')
+        : `Error: ${data.error}`;
+      setMessages((prev) => [...prev, {
+        role: 'assistant',
+        content,
+        nextAction: data.next_action,
+      }]);
     } finally {
       setBusy(false);
     }

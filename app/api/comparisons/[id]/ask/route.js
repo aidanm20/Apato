@@ -47,14 +47,14 @@ export async function POST(request, { params }) {
   const questionsByPropertyId = groupBy(questionsRes.data, 'property_id');
 
   try {
-    const reply = await askAboutComparison(message, {
+    const result = await askAboutComparison(message, {
       properties: properties ?? [],
       profile,
       costSummaryByPropertyId,
       scoresByPropertyId,
       questionsByPropertyId,
     });
-    return Response.json({ reply });
+    return Response.json(result);
   } catch (err) {
     return Response.json({ error: err.message }, { status: 502 });
   }

@@ -62,6 +62,14 @@ const ICONS = {
     fill: true,
     body: <path d="M12 3.2l1.7 5.6 5.6 1.7-5.6 1.7L12 17.8l-1.7-5.6-5.6-1.7 5.6-1.7L12 3.2Z" />,
   },
+  question: {
+    body: (
+      <>
+        <path d="M8.5 9a3.5 3.5 0 1 1 5.3 3c-1 .7-1.8 1.3-1.8 2.5v.5" />
+        <circle cx="12" cy="18.3" r=".6" fill="var(--color-ink)" stroke="none" />
+      </>
+    ),
+  },
 };
 
 export default function IconBadge({ icon = 'home', color = 'zest', size = 34 }) {

@@ -1,14 +1,33 @@
 import { supabase } from '@/lib/supabase';
 import { authorizeComparison } from '@/lib/authorizeComparison';
-import { isZillowUrl, scrapeZillowListing } from '@/lib/apify';
+import {
+  isZillowUrl,
+  scrapeZillowListing,
+  ScraperNotConfiguredError,
+  ScraperTimeoutError,
+  ScraperHttpError,
+} from '@/lib/apify';
 import { normalizeZillowDetail } from '@/lib/zillowMapping';
 import { askClaudeJSON } from '@/lib/anthropic';
+import { SCRAPE_SYSTEM } from '@/lib/prompts';
+
+// Apify sync runs typically take 15-40s (see lib/apify.js). Raise the
+// function's allowed execution time well above that — requires a Vercel plan
+// above Hobby, which hard-caps every function at 10s regardless of this
+// setting.
+export const maxDuration = 60;
 
 const TYPED_FIELDS = [
-  'address', 'lat', 'lng', 'rent', 'rent_is_estimate', 'sqft', 'beds', 'baths',
-  'property_type', 'pet_policy', 'parking_info', 'utilities_included', 'deposit_amount',
-  'broker_fee', 'application_fee', 'other_movein_fees', 'lease_term_months', 'image_urls',
+  'address', 'lat', 'lng', 'rent', 'rent_is_estimate', 'rent_min', 'rent_max', 'floor_plans',
+  'sqft', 'beds', 'baths', 'property_type', 'pet_policy', 'parking_info', 'utilities_included',
+  'deposit_amount', 'broker_fee', 'application_fee', 'other_movein_fees', 'lease_term_months',
+  'image_urls',
 ];
+
+// Not plain columns — these live in the fact_states jsonb column (same shape
+// the manual PropertyEditor form writes), so they're merged separately below
+// instead of flowing through the TYPED_FIELDS loop.
+const FACT_STATE_FIELDS = ['elevator', 'laundry'];
 
 // Fields structured Zillow data essentially never has — worth a Claude pass
 // over the free-text description if we're still missing them after mapping.
@@ -17,28 +36,62 @@ const PROSE_ONLY_FIELDS = [
   'broker_fee', 'application_fee', 'other_movein_fees', 'lease_term_months',
 ];
 
-async function extractFromDescription(description, alreadyKnown) {
+// Description text alone often misses fee/lease-term mentions that Zillow
+// puts in adjacent free-text blocks instead — pull those in too so the
+// Claude pass has the best shot at finding them.
+function buildExtractionText(description, rawItem) {
+  const extras = [
+    ...(Array.isArray(rawItem?.specialOffers)
+      ? rawItem.specialOffers.map((o) => o?.description).filter(Boolean)
+      : []),
+    rawItem?.buildingAttributes?.leaseLengths,
+  ].filter(Boolean);
+  return extras.length > 0 ? `${description}\n\n${extras.join('\n')}` : description;
+}
+
+// Converts the loose prose-extraction reply for elevator/laundry into the
+// same fact_states shape the structured mapping (zillowMapping.js) and the
+// manual PropertyEditor form both use.
+function proseFactsToFactStates(proseUpdates) {
+  const facts = {};
+  if (typeof proseUpdates.elevator === 'boolean') {
+    facts.elevator = proseUpdates.elevator
+      ? { status: 'confirmed_present', value: true, source: 'listing' }
+      : { status: 'confirmed_absent', value: false, source: 'listing' };
+  }
+  if (['in_unit', 'shared', 'none'].includes(proseUpdates.laundry)) {
+    facts.laundry = proseUpdates.laundry === 'none'
+      ? { status: 'confirmed_absent', value: 'none', source: 'listing' }
+      : { status: 'confirmed_present', value: proseUpdates.laundry, source: 'listing' };
+  }
+  return facts;
+}
+
+async function extractFromDescription(description, alreadyKnown, rawItem) {
   const stillMissing = PROSE_ONLY_FIELDS.filter((f) => alreadyKnown[f] == null);
-  if (stillMissing.length === 0) return {};
+  const stillMissingFacts = FACT_STATE_FIELDS.filter((f) => alreadyKnown[f] == null);
+  if (stillMissing.length === 0 && stillMissingFacts.length === 0) return {};
 
   const prompt = `Listing description:
 """
-${description}
+${buildExtractionText(description, rawItem)}
 """
 
 The following facts are already known — do NOT re-derive them: ${TYPED_FIELDS.filter((f) => alreadyKnown[f] != null).join(', ') || 'none'}.
 
-Extract ONLY these still-unknown fields if the description states them: ${stillMissing.join(', ')}.
+Extract ONLY these still-unknown fields if the description states them: ${[...stillMissing, ...stillMissingFacts].join(', ')}.
 pet_policy (string), parking_info (string), utilities_included (object mapping utility name to boolean),
 deposit_amount (number), broker_fee (number), application_fee (number),
-other_movein_fees (object mapping fee label to number), lease_term_months (number).
+other_movein_fees (object mapping fee label to number), lease_term_months (number),
+elevator (boolean — true only if the description confirms the building has one),
+laundry (string, one of "in_unit", "shared", "none" — only if the description states which).
 Omit any field not stated in the text — never guess.`;
 
   try {
     return await askClaudeJSON({
-      system: 'You extract only explicitly-stated rental lease facts from a listing description. Never invent values.',
+      system: SCRAPE_SYSTEM,
       prompt,
-      maxTokens: 400,
+      maxTokens: 450,
     });
   } catch {
     return {};
@@ -65,19 +118,36 @@ export async function POST(request, { params }) {
   try {
     rawItem = await scrapeZillowListing(sourceUrl);
   } catch (err) {
+    console.error(`[scrape] failed for comparison ${comparisonId}, property ${propertyId}:`, err);
+
+    if (err instanceof ScraperNotConfiguredError) {
+      return Response.json({ error: 'Scraping isn\'t configured on the server.', fallbackToManualPaste: true }, { status: 502 });
+    }
+    if (err instanceof ScraperTimeoutError) {
+      return Response.json({ error: 'This listing took too long to load. Please try again or paste it manually.', fallbackToManualPaste: true }, { status: 504 });
+    }
+    if (err instanceof ScraperHttpError) {
+      return Response.json({ error: `Zillow scrape failed (HTTP ${err.status}). Please try again or paste it manually.`, fallbackToManualPaste: true }, { status: 502 });
+    }
     return Response.json({ error: `Scrape failed: ${err.message}`, fallbackToManualPaste: true }, { status: 502 });
   }
 
   if (!rawItem) {
     return Response.json({
-      error: 'Scraping unavailable or returned nothing for this listing.',
+      error: "Zillow didn't return a listing for this URL — it may be delisted or invalid.",
       fallbackToManualPaste: true,
     }, { status: 502 });
   }
 
   const mapped = normalizeZillowDetail(rawItem);
+  const populatedFieldCount = TYPED_FIELDS.filter((f) => mapped[f] != null).length;
+  if (populatedFieldCount <= 2) {
+    // Almost everything came back null — likely means Apify's actor returned
+    // a JSON shape zillowMapping.js doesn't recognize (Zillow/actor changed).
+    console.warn(`[scrape] listing for ${sourceUrl} mapped to only ${populatedFieldCount}/${TYPED_FIELDS.length} fields — possible actor output shape drift. raw keys: ${Object.keys(rawItem).join(', ')}`);
+  }
   const proseUpdates = mapped.description
-    ? await extractFromDescription(mapped.description, mapped)
+    ? await extractFromDescription(mapped.description, mapped, rawItem)
     : {};
 
   const updates = { raw_extracted: rawItem, updated_at: new Date().toISOString() };
@@ -86,6 +156,26 @@ export async function POST(request, { params }) {
     if (value !== null && value !== undefined) updates[field] = value;
   }
   updates.missing_fields = TYPED_FIELDS.filter((f) => updates[f] == null);
+
+  // elevator/laundry live in fact_states, not a plain column — merge onto
+  // whatever's already there (e.g. a previously user-confirmed commute time)
+  // instead of overwriting it. Only touch fact_states at all if we actually
+  // found something new.
+  const proseFacts = proseFactsToFactStates(proseUpdates);
+  const factUpdates = {};
+  for (const field of FACT_STATE_FIELDS) {
+    const value = mapped[field] ?? proseFacts[field];
+    if (value) factUpdates[field] = value;
+  }
+  if (Object.keys(factUpdates).length > 0) {
+    const { data: existing } = await supabase
+      .from('comparison_properties')
+      .select('fact_states')
+      .eq('id', propertyId)
+      .eq('comparison_id', comparisonId)
+      .single();
+    updates.fact_states = { ...(existing?.fact_states ?? {}), ...factUpdates };
+  }
 
   const { data, error } = await supabase
     .from('comparison_properties')
