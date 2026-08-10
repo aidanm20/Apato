@@ -56,8 +56,8 @@ export default function Home() {
       <section className="px-6 py-14 border-y-2 border-ink bg-cream-raised">
         <div className="max-w-2xl mx-auto text-center">
           <p className="text-lg md:text-xl text-ink leading-relaxed">
-            You didn&rsquo;t need another app to <em className="not-italic font-bold">find</em> an
-            apartment &mdash; you already did that part. You needed something to tell you
+            You didn&rsquo;t need another app to <em className="not-italic font-bold">find</em>{" "}
+            an apartment &mdash; you already did that part. You needed something to tell you
             which one to actually sign for, instead of a spreadsheet of guesses and a
             gut feeling at 1am.
           </p>
