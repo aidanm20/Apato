@@ -117,10 +117,10 @@ export default function ProfileEditor({ profile, onSave, onKeepTalking }) {
 
   return (
     <div className="grid sm:grid-cols-2 gap-4">
-      <ProfileCard icon="dollar" color="zest" title="Budget">
+      <ProfileCard icon="dollar" color="zest" title="Housing budgets">
         <div className="flex gap-2">
           <input className={`${fieldClass()} w-1/2`} type="number"
-            placeholder="Monthly $" value={form.monthly_budget} onChange={(e) => update('monthly_budget', e.target.value)} />
+            placeholder="Total monthly $" value={form.monthly_budget} onChange={(e) => update('monthly_budget', e.target.value)} />
           <input className={`${fieldClass()} w-1/2`} type="number"
             placeholder="Move-in cash $" value={form.movein_budget} onChange={(e) => update('movein_budget', e.target.value)} />
         </div>

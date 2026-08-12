@@ -83,6 +83,45 @@ h1, h2, h3, h4 {
   transform: rotate(-1deg);
 }
 
+.rl-budget-range {
+  --range-progress: 0%;
+  appearance: none;
+  height: 0.32rem;
+  border-radius: 999px;
+  cursor: pointer;
+  background: linear-gradient(
+    to right,
+    var(--color-signal) 0%,
+    var(--color-signal) var(--range-progress),
+    rgb(21 22 27 / 16%) var(--range-progress),
+    rgb(21 22 27 / 16%) 100%
+  );
+}
+
+.rl-budget-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.3rem;
+  height: 1.3rem;
+  border: 2px solid var(--color-ink);
+  border-radius: 999px;
+  background: var(--color-signal);
+  box-shadow: 2px 2px 0 var(--color-ink);
+}
+
+.rl-budget-range::-moz-range-thumb {
+  width: 1.3rem;
+  height: 1.3rem;
+  border: 2px solid var(--color-ink);
+  border-radius: 999px;
+  background: var(--color-signal);
+  box-shadow: 2px 2px 0 var(--color-ink);
+}
+
+.rl-budget-range:focus-visible {
+  outline: 3px solid rgb(47 88 240 / 28%);
+  outline-offset: 5px;
+}
+
 /*
  * Ambient blob drift: slow, loose, organic paths that return to their start
  * point (no jump on loop). Three variants so neighboring blobs don't move

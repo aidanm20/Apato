@@ -8,19 +8,25 @@ import {
 describe('wizard profile persistence', () => {
   it('turns wizard answers directly into profile data without a chat transcript', () => {
     const updates = updatesFromWizardAnswers({
-      budget: 'Under $2,500',
+      budget: {
+        amount: 2500,
+        context: 'I can stretch a little if the commute is under 30 minutes.',
+      },
       commute: '26 Broadway, New York City',
-      must_haves: ['Elevator', 'In-unit laundry', 'Doorman / secure entry'],
+      must_haves: ['Elevator', 'In-unit laundry', 'Doorman / secure entry', 'Parking'],
       dealbreakers: ['Shared laundry only', 'No natural light'],
     });
 
     expect(updates).toMatchObject({
       monthly_budget: 2500,
       commute_destination_address: '26 Broadway, New York City',
-      must_haves: ['Elevator', 'In-unit laundry', 'Doorman / secure entry'],
+      must_haves: ['Elevator', 'In-unit laundry', 'Doorman / secure entry', 'Parking'],
       avoid_conditions: ['Shared laundry only', 'No natural light'],
+      needs_parking: true,
+      free_text_notes: 'Monthly housing budget context: I can stretch a little if the commute is under 30 minutes.',
     });
     expect(updates.structured_requirements).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'monthly_budget', field: 'monthly_rent', desired_value: 2500 }),
       expect.objectContaining({ id: 'wizard_elevator', field: 'elevator', desired_value: true }),
       expect.objectContaining({ id: 'wizard_laundry', field: 'laundry', desired_value: 'in_unit' }),
     ]));

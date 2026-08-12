@@ -94,6 +94,7 @@ function profileSummary(profile) {
     commute_destination: profile?.commute_destination_address ?? null,
     must_haves: profile?.must_haves ?? [],
     avoid_conditions: profile?.avoid_conditions ?? [],
+    free_text_notes: profile?.free_text_notes ?? null,
     structured_requirements: profile?.structured_requirements ?? [],
     pairwise_preferences: profile?.pairwise_preferences ?? [],
   };
@@ -114,13 +115,13 @@ async function persistWizardAnswers(profile, answers) {
     .single();
   if (error && isMissingStructuredProfileColumn(error)) {
     const { structured_requirements, ...legacyUpdates } = updates;
-    void structured_requirements;
     ({ data, error } = await supabase
       .from('user_profiles')
       .update({ ...legacyUpdates, updated_at: new Date().toISOString() })
       .eq('id', profile.id)
       .select()
       .single());
+    if (!error) data = { ...data, structured_requirements };
   }
   if (error) throw new Error(error.message);
   return data;
@@ -261,6 +262,23 @@ export async function POST(request, { params }) {
   try {
     if (body.profileAnswers) {
       profile = await persistWizardAnswers(profile, body.profileAnswers);
+      const budgetAnswer = body.profileAnswers.budget;
+      const budgetContext = budgetAnswer && typeof budgetAnswer === 'object'
+        ? String(budgetAnswer.context ?? '').trim()
+        : '';
+      if (budgetContext) {
+        try {
+          const interpretation = await interpretDecisionInput({
+            text: `My total monthly housing cost ceiling is $${Number(budgetAnswer.amount).toLocaleString('en-US')}. Additional budget context: ${budgetContext}`,
+            profile,
+          });
+          if (!interpretation.needs_clarification) {
+            profile = await persistProfilePatch(profile, interpretation.patch);
+          }
+        } catch (error) {
+          console.error('Could not structure optional budget context:', error);
+        }
+      }
     }
 
     if (body.initialize === true) {

@@ -18,7 +18,36 @@ describe('must-have characterization', () => {
   });
 
   it('uses the current ten-percent tolerance for a monthly budget failure', () => {
-    expect(evaluateMustHaves({ rent: 3500, missing_fields: [] }, { monthly_budget: 3200 }).status).toBe('ok');
-    expect(evaluateMustHaves({ rent: 3550, missing_fields: [] }, { monthly_budget: 3200 }).status).toBe('fail');
+    const property = {
+      missing_fields: [],
+      utilities_included: {
+        heat: true,
+        hot_water: true,
+        electricity: true,
+        gas: true,
+        water: true,
+        internet: true,
+      },
+    };
+    expect(evaluateMustHaves({ ...property, rent: 3500 }, { monthly_budget: 3200 }).status).toBe('ok');
+    expect(evaluateMustHaves({ ...property, rent: 3550 }, { monthly_budget: 3200 }).status).toBe('fail');
+  });
+
+  it('includes recurring utilities in the monthly housing budget check', () => {
+    const result = evaluateMustHaves({
+      rent: 3000,
+      missing_fields: [],
+      utilities_included: {
+        heat: false,
+        hot_water: false,
+        electricity: false,
+        gas: false,
+        water: false,
+        internet: false,
+      },
+    }, { monthly_budget: 3000 });
+
+    expect(result.status).toBe('fail');
+    expect(result.fails[0]).toMatch(/total monthly housing cost/i);
   });
 });

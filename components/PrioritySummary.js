@@ -36,7 +36,10 @@ export function rowsFromProfile(profile) {
   const rows = new Map();
   const add = (label, value) => rows.set(rowKey(label), { label, value });
 
-  if (profile?.monthly_budget) add('Budget', `Up to ${money(profile.monthly_budget)}`);
+  if (profile?.monthly_budget) add('Total monthly budget', `Up to ${money(profile.monthly_budget)}`);
+  if (profile?.free_text_notes) {
+    add('Budget context', profile.free_text_notes.replace(/^Monthly housing budget context:\s*/i, ''));
+  }
   if (profile?.commute_destination) add('Commute', profile.commute_destination);
   for (const item of profile?.must_haves ?? []) add(item, 'Must-have');
   for (const item of profile?.avoid_conditions ?? []) add(item, 'Hard no');

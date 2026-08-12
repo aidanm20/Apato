@@ -23,13 +23,10 @@ const WIZARD_QUESTIONS = [
     id: 'budget',
     icon: 'dollar',
     color: 'zest',
-    rae: 'Got it — let’s talk money first.',
-    title: 'What’s your max rent?',
-    subtitle: 'Include utilities if you can.',
-    type: 'choice',
-    options: ['Under $2,500', '$2,500–$3,200', '$3,200–$4,000'],
-    placeholder: 'Type your budget',
-    toMessage: (v) => `My max rent is ${v}.`,
+    rae: 'Let’s talk monthly costs.',
+    title: 'What’s your monthly housing budget?',
+    subtitle: 'Quick heads-up: housing costs more than rent. Think utilities, parking, pet fees, and insurance too.',
+    type: 'budget',
   },
   {
     id: 'commute',
@@ -40,7 +37,6 @@ const WIZARD_QUESTIONS = [
     subtitle: 'An address, neighborhood, or landmark works.',
     type: 'text',
     placeholder: 'e.g. Grand Central, or your office address',
-    toMessage: (v) => `My commute destination is ${v}.`,
   },
   {
     id: 'must_haves',
@@ -64,7 +60,6 @@ const WIZARD_QUESTIONS = [
       'Natural light / big windows',
       'Home office space',
     ],
-    toMessage: (list) => `Must-haves: ${list.join(', ')}.`,
   },
   {
     id: 'dealbreakers',
@@ -85,7 +80,6 @@ const WIZARD_QUESTIONS = [
       'Poor cell / wifi signal',
       'No outdoor space',
     ],
-    toMessage: (list) => `Dealbreakers: ${list.join(', ')}.`,
   },
 ];
 
@@ -102,7 +96,6 @@ export default function ChatPage() {
   const [textDraft, setTextDraft] = useState('');
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
-  const [skipBusy, setSkipBusy] = useState(false);
   const [error, setError] = useState('');
   const [profile, setProfile] = useState(null);
   const [profileUpdated, setProfileUpdated] = useState(false);
@@ -251,20 +244,6 @@ export default function ChatPage() {
     send({ profileAnswers: answers, initialize: true });
   }
 
-  async function handleSkip() {
-    setSkipBusy(true);
-    setError('');
-    try {
-      const res = await fetch(`/api/comparisons/${id}/chat/skip`, { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      router.push(`/compare/${id}/profile`);
-    } catch (err) {
-      setError(err.message);
-      setSkipBusy(false);
-    }
-  }
-
   async function choose(option) {
     if (busy) return;
     optimisticIdRef.current += 1;
@@ -305,8 +284,6 @@ export default function ChatPage() {
         onAnswer={recordAnswer}
         onNext={goToNextWizardStep}
         onSkipQuestion={handleWizardSkipQuestion}
-        onSkipAll={handleSkip}
-        skipBusy={skipBusy}
         goBack={() => setWizardStep((s) => Math.max(0, s - 1))}
         error={error}
       />
@@ -398,26 +375,20 @@ function WizardStep({
   onAnswer,
   onNext,
   onSkipQuestion,
-  onSkipAll,
-  skipBusy,
   goBack,
   error,
 }) {
   const q = WIZARD_QUESTIONS[step];
   const current = answers[q.id];
   const isMulti = q.type === 'multi';
-  const isChoice = q.type === 'choice';
   const isText = q.type === 'text';
+  const isBudget = q.type === 'budget';
+  const budgetAmount = Number(current?.amount ?? 3000);
 
   function toggleMulti(opt) {
     const list = Array.isArray(current) ? current : [];
     const next = list.includes(opt) ? list.filter((o) => o !== opt) : [...list, opt];
     onAnswer(q.id, next);
-  }
-
-  function chooseSingle(opt) {
-    onAnswer(q.id, opt);
-    onNext();
   }
 
   function submitText() {
@@ -429,7 +400,9 @@ function WizardStep({
 
   function handleNext() {
     if (isText) return submitText();
-    if (isChoice && !current && textDraft.trim()) return chooseSingle(textDraft.trim());
+    if (isBudget) {
+      onAnswer(q.id, { amount: budgetAmount, context: textDraft.trim() });
+    }
     return onNext();
   }
 
@@ -437,8 +410,8 @@ function WizardStep({
     ? true
     : isText
     ? textDraft.trim().length > 0
-    : isChoice
-    ? !!current || textDraft.trim().length > 0
+    : isBudget
+    ? budgetAmount > 0
     : !!current;
 
   return (
@@ -462,14 +435,14 @@ function WizardStep({
         {q.subtitle && <p className="text-ink/60 text-sm mb-6">{q.subtitle}</p>}
 
         <div className="w-full flex flex-col items-center gap-3">
-          {(isChoice || isMulti) && (
+          {isMulti && (
             <div className="flex flex-wrap justify-center gap-2 mb-1">
               {q.options.map((opt) => (
                 <Chip
                   key={opt}
                   label={opt}
                   selected={isMulti ? (current ?? []).includes(opt) : current === opt}
-                  onClick={() => (isMulti ? toggleMulti(opt) : chooseSingle(opt))}
+                  onClick={() => toggleMulti(opt)}
                 />
               ))}
               {isMulti &&
@@ -510,16 +483,42 @@ function WizardStep({
             </div>
           )}
 
-          {isChoice && (
-            <input
-              className="w-full max-w-[220px] border-2 border-ink bg-cream-raised rounded-full px-4 py-2.5 text-sm text-center focus:outline-none focus:border-signal"
-              placeholder={q.placeholder}
-              value={textDraft}
-              onChange={(e) => setTextDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && textDraft.trim()) chooseSingle(textDraft.trim());
-              }}
-            />
+          {isBudget && (
+            <div className="w-full rounded-2xl border-2 border-ink bg-cream-raised p-5 text-left shadow-[var(--shadow-sticker)]">
+              <output className="block text-center font-display font-extrabold text-3xl mb-4">
+                ${budgetAmount.toLocaleString('en-US')}<span className="text-base text-ink/55"> / month</span>
+              </output>
+              <input
+                type="range"
+                min="1000"
+                max="8000"
+                step="100"
+                value={budgetAmount}
+                aria-label="Total monthly housing budget"
+                aria-valuetext={`$${budgetAmount.toLocaleString('en-US')} per month`}
+                className="rl-budget-range w-full"
+                style={{ '--range-progress': `${((budgetAmount - 1000) / 7000) * 100}%` }}
+                onChange={(event) => onAnswer(q.id, {
+                  ...(current && typeof current === 'object' ? current : {}),
+                  amount: Number(event.target.value),
+                })}
+              />
+              <div className="flex justify-between text-xs font-semibold text-ink/45 mt-1 mb-5">
+                <span>$1,000</span>
+                <span>$8,000+</span>
+              </div>
+              <label className="block text-sm font-bold mb-2" htmlFor="budget-context">
+                Add context for Rae <span className="font-normal text-ink/50">(optional)</span>
+              </label>
+              <textarea
+                id="budget-context"
+                rows={2}
+                className="w-full resize-none border-2 border-ink rounded-xl px-3.5 py-3 text-sm focus:outline-none focus:border-signal"
+                placeholder={'e.g. “I make $7k/month—what’s safe?”\n“I can stretch for a short commute.”'}
+                value={textDraft}
+                onChange={(event) => setTextDraft(event.target.value)}
+              />
+            </div>
           )}
 
           {isText && (
@@ -557,13 +556,6 @@ function WizardStep({
             </button>
           </div>
 
-          <button
-            onClick={onSkipAll}
-            disabled={skipBusy}
-            className="text-xs text-ink/40 hover:underline disabled:opacity-50 mt-4"
-          >
-            Skip — fill in the profile myself
-          </button>
         </div>
       </div>
     </main>
