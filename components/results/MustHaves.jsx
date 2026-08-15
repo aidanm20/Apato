@@ -26,7 +26,7 @@ export default function MustHaves({ property, profile }) {
         </span>
       </div>
       {fails.length === 0 && warnings.length === 0 && (
-        <p className="text-sm text-moss font-semibold">Meets your stated must-haves.</p>
+        <p className="text-sm text-moss font-semibold">No confirmed conflicts with your requirements.</p>
       )}
       {fails.map((f) => (
         <p key={f} className="text-sm text-coral font-semibold">{f}</p>

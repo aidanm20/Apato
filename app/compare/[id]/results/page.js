@@ -1,15 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import PropertyCard from '@/components/results/PropertyCard';
 import CostComparison from '@/components/results/CostComparison';
 import PriorityFit from '@/components/results/PriorityFit';
 import LifestyleFit from '@/components/results/LifestyleFit';
+import VibeFit from '@/components/results/VibeFit';
 import OpenQuestions from '@/components/results/OpenQuestions';
 import AIAgentPanel from '@/components/results/AIAgentPanel';
 import ExploreMode from '@/components/results/ExploreMode';
+import ProfileEditor from '@/components/ProfileEditor';
 import StepNav from '@/components/StepNav';
 import RaeSays from '@/components/RaeSays';
 import RLButton from '@/components/RLButton';
@@ -18,11 +20,13 @@ import { furthestStepIndex } from '@/lib/steps';
 
 export default function ResultsPage() {
   const { id } = useParams();
+  const router = useRouter();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState('');
   const [scenario, setScenario] = useState(null);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/comparisons/${id}/results`);
@@ -32,11 +36,21 @@ export default function ResultsPage() {
   }, [id]);
 
   useEffect(() => {
-    setLoading(true);
-    load()
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, [load]);
+    let active = true;
+    fetch(`/api/comparisons/${id}/results`)
+      .then(async (res) => {
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error);
+        if (active) setData(json);
+      })
+      .catch((err) => {
+        if (active) setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [id]);
 
   async function handleGenerate() {
     setGenerating(true);
@@ -59,10 +73,33 @@ export default function ResultsPage() {
     await load();
   }
 
+  async function handleProfileSave(payload) {
+    const profileResponse = await fetch(`/api/comparisons/${id}/profile`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const profileData = await profileResponse.json();
+    if (!profileResponse.ok) throw new Error(profileData.error || 'Could not save your priorities.');
+
+    setData((current) => current ? { ...current, profile: profileData.profile } : current);
+    setGenerating(true);
+    setScenario(null);
+    try {
+      const generateResponse = await fetch(`/api/comparisons/${id}/generate`, { method: 'POST' });
+      const generateData = await generateResponse.json();
+      if (!generateResponse.ok) throw new Error(generateData.error || 'Could not refresh the results.');
+      await load();
+    } finally {
+      setGenerating(false);
+    }
+  }
+
   if (loading) {
     return (
-      <main className="min-h-screen flex items-center justify-center px-6">
-        <div className="flex items-center gap-2 bg-cream-raised border-2 border-ink rounded-full px-5 py-3">
+      <main className="min-h-screen px-6 py-10 max-w-5xl mx-auto">
+        <StepNav comparisonId={id} currentIndex={2} furthestIndex={2} />
+        <div className="flex items-center justify-center gap-2 bg-cream-raised border-2 border-ink rounded-full px-5 py-3 max-w-sm mx-auto">
           <span className="w-1.5 h-1.5 rounded-full bg-ink/50 animate-pulse [animation-delay:-0.3s]" />
           <span className="w-1.5 h-1.5 rounded-full bg-ink/50 animate-pulse [animation-delay:-0.15s]" />
           <span className="w-1.5 h-1.5 rounded-full bg-ink/50 animate-pulse" />
@@ -73,7 +110,8 @@ export default function ResultsPage() {
   }
   if (error) {
     return (
-      <main className="min-h-screen flex items-center justify-center px-6">
+      <main className="min-h-screen px-6 py-10 max-w-5xl mx-auto">
+        <StepNav comparisonId={id} currentIndex={2} furthestIndex={2} />
         <div className="max-w-sm text-center bg-cream-raised border-2 border-coral rounded-2xl p-5">
           <p className="text-sm font-bold text-coral mb-1">Couldn&rsquo;t load your results</p>
           <p className="text-sm text-ink/70">{error}</p>
@@ -94,7 +132,7 @@ export default function ResultsPage() {
         <Blob top="20%" left="6%" color="zest" size={200} shape={2} opacity={0.28} />
         <Blob top="65%" left="80%" color="signal" size={180} shape={3} opacity={0.22} />
         <div className="relative px-6 py-10 max-w-xl mx-auto text-center">
-        <StepNav comparisonId={id} currentIndex={3} furthestIndex={furthestStepIndex(data.comparison.status)} />
+        <StepNav comparisonId={id} currentIndex={2} furthestIndex={furthestStepIndex(data.comparison.status)} />
         <div className="inline-block mb-6 text-left">
           <RaeSays>Ready when you are.</RaeSays>
         </div>
@@ -102,9 +140,18 @@ export default function ResultsPage() {
           {pendingSingle ? 'Ready to Generate Your Evaluation' : 'Ready to Generate Your Comparison'}
         </h1>
         <p className="text-ink/70 mb-6">
-          We&rsquo;ll estimate costs, commute, nearby amenities, and a fit score for each property based on
+          We&rsquo;ll estimate costs, commute, nearby amenities, and a fit score for each listing based on
           what you told us.
         </p>
+        <div className="mb-6">
+          <PriorityProfilePanel
+            open={profileOpen}
+            onToggle={() => setProfileOpen((open) => !open)}
+            profile={data.profile}
+            onSave={handleProfileSave}
+            onEditAnswers={() => router.push(`/compare/${id}/chat?edit=priorities`)}
+          />
+        </div>
         <RLButton onClick={handleGenerate} disabled={generating} size="lg">
           {generating ? 'Generating...' : pendingSingle ? 'Generate Evaluation' : 'Generate Comparison'}
         </RLButton>
@@ -144,7 +191,7 @@ export default function ResultsPage() {
       <Blob top="18%" left="5%" color="coral" size={220} shape={2} opacity={0.25} />
       <Blob top="70%" left="80%" color="signal" size={200} shape={3} opacity={0.22} />
       <div className="relative px-6 py-10 max-w-5xl mx-auto space-y-12">
-      <StepNav comparisonId={id} currentIndex={3} furthestIndex={furthestStepIndex(data.comparison.status)} />
+      <StepNav comparisonId={id} currentIndex={2} furthestIndex={furthestStepIndex(data.comparison.status)} />
       <div>
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <h1 className="font-display font-extrabold text-3xl">
@@ -189,6 +236,14 @@ export default function ResultsPage() {
         </div>
       </div>
 
+      <PriorityProfilePanel
+        open={profileOpen}
+        onToggle={() => setProfileOpen((open) => !open)}
+        profile={data.profile}
+        onSave={handleProfileSave}
+        onEditAnswers={() => router.push(`/compare/${id}/chat?edit=priorities`)}
+      />
+
       <section>
         <div className={`grid grid-cols-1 ${cardGridCols} gap-4`}>
           {data.properties.map((property, i) => (
@@ -219,11 +274,17 @@ export default function ResultsPage() {
 
       <PriorityFit properties={data.properties} scoresByPropertyId={activeScores} />
 
+      <VibeFit
+        properties={data.properties}
+        profile={data.profile}
+        amenitiesByPropertyId={data.amenitiesByPropertyId}
+        scoresByPropertyId={data.scoresByPropertyId}
+      />
+
       <LifestyleFit
         comparisonId={id}
         properties={data.properties}
         profile={data.profile}
-        amenitiesByPropertyId={data.amenitiesByPropertyId}
         commuteByPropertyId={activeCommute}
       />
 
@@ -237,5 +298,35 @@ export default function ResultsPage() {
       <AIAgentPanel comparisonId={id} />
       </div>
     </main>
+  );
+}
+
+function PriorityProfilePanel({ open, onToggle, profile, onSave, onEditAnswers }) {
+  return (
+    <section className="text-left">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className="w-full flex items-center justify-between gap-4 rounded-2xl border-2 border-ink bg-cream-raised px-5 py-4 text-left shadow-[var(--shadow-sticker-sm)]"
+      >
+        <span>
+          <span className="block font-display font-bold">Priority Profile</span>
+          <span className="block text-sm text-ink/60">See or adjust what Rae is using for this result.</span>
+        </span>
+        <span className="text-sm font-bold text-signal">{open ? 'Hide' : 'View & edit'}</span>
+      </button>
+
+      {open && (
+        <div className="mt-4 rounded-2xl border-2 border-ink/20 bg-cream/70 p-4">
+          <ProfileEditor
+            profile={profile}
+            onSave={onSave}
+            onKeepTalking={onEditAnswers}
+            embedded
+          />
+        </div>
+      )}
+    </section>
   );
 }

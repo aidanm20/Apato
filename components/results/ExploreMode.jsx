@@ -132,7 +132,7 @@ export default function ExploreMode({ comparisonId, baseProfile, baseDims, onRes
 
       <div className="grid grid-cols-2 gap-3">
         <label className="text-sm">
-          Monthly budget
+          Total monthly housing budget
           <input
             type="number"
             className="w-full border-2 border-ink bg-cream rounded-lg px-2.5 py-1.5 mt-0.5 text-sm focus:outline-none focus:border-signal"

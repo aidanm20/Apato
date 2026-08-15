@@ -36,7 +36,7 @@ export default function SampleComparisonPage() {
         </div>
 
         <div className="text-center">
-          <RLButton href="/compare/new" size="lg">Start Comparing My Own Properties</RLButton>
+          <RLButton href="/compare/new" size="lg">Compare My Own Listings</RLButton>
         </div>
       </div>
     </main>

@@ -39,7 +39,7 @@ h1, h2, h3, h4 {
 }
 
 /*
- * Dark mode is intentionally not auto-enabled: the RentLens world is a fixed
+ * Dark mode is intentionally not auto-enabled: the RentWise world is a fixed
  * cream-paper illustrated system, not a light/dark pair. Revisit only as a
  * deliberate second-theme design pass.
  */
@@ -66,6 +66,22 @@ h1, h2, h3, h4 {
   }
 }
 
+@keyframes rl-chat-message-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.rl-chat-message-in {
+  animation: rl-chat-message-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity, transform;
+}
+
 .rl-underline {
   position: relative;
   display: inline-block;
@@ -81,6 +97,45 @@ h1, h2, h3, h4 {
   background: var(--color-signal);
   border-radius: 999px;
   transform: rotate(-1deg);
+}
+
+.rl-budget-range {
+  --range-progress: 0%;
+  appearance: none;
+  height: 0.32rem;
+  border-radius: 999px;
+  cursor: pointer;
+  background: linear-gradient(
+    to right,
+    var(--color-signal) 0%,
+    var(--color-signal) var(--range-progress),
+    rgb(21 22 27 / 16%) var(--range-progress),
+    rgb(21 22 27 / 16%) 100%
+  );
+}
+
+.rl-budget-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.3rem;
+  height: 1.3rem;
+  border: 2px solid var(--color-ink);
+  border-radius: 999px;
+  background: var(--color-signal);
+  box-shadow: 2px 2px 0 var(--color-ink);
+}
+
+.rl-budget-range::-moz-range-thumb {
+  width: 1.3rem;
+  height: 1.3rem;
+  border: 2px solid var(--color-ink);
+  border-radius: 999px;
+  background: var(--color-signal);
+  box-shadow: 2px 2px 0 var(--color-ink);
+}
+
+.rl-budget-range:focus-visible {
+  outline: 3px solid rgb(47 88 240 / 28%);
+  outline-offset: 5px;
 }
 
 /*
@@ -119,6 +174,37 @@ h1, h2, h3, h4 {
   will-change: transform;
 }
 
+/* Swap the open eyes for simple curved lids so blinks read at avatar size. */
+@keyframes rl-rae-eyes-open {
+  0%, 42%, 48%, 100% { opacity: 1; }
+  44%, 46% { opacity: 0; }
+}
+
+@keyframes rl-rae-eyes-closed {
+  0%, 42%, 48%, 100% { opacity: 0; }
+  44%, 46% { opacity: 1; }
+}
+
+.rl-rae-eye-open {
+  animation: rl-rae-eyes-open 4.2s linear infinite;
+  will-change: opacity;
+}
+
+.rl-rae-eye-closed {
+  animation: rl-rae-eyes-closed 4.2s linear infinite;
+  opacity: 0;
+  will-change: opacity;
+}
+
+/* Keep repeated chat avatars from blinking in lockstep. */
+.rl-chat-message-in:nth-child(3n + 2) :is(.rl-rae-eye-open, .rl-rae-eye-closed) {
+  animation-delay: -1.8s;
+}
+
+.rl-chat-message-in:nth-child(3n) :is(.rl-rae-eye-open, .rl-rae-eye-closed) {
+  animation-delay: -3.6s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   [class*="animate-[fade-in"],
   .rl-animate-in {
@@ -127,7 +213,26 @@ h1, h2, h3, h4 {
     transform: none !important;
   }
 
+  .rl-chat-message-in {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
   .rl-blob-float {
     animation: none !important;
+  }
+
+  .rl-rae-eye-open,
+  .rl-rae-eye-closed {
+    animation: none !important;
+  }
+
+  .rl-rae-eye-open {
+    opacity: 1 !important;
+  }
+
+  .rl-rae-eye-closed {
+    opacity: 0 !important;
   }
 }

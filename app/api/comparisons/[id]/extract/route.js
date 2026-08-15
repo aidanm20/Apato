@@ -2,11 +2,14 @@ import { supabase } from '@/lib/supabase';
 import { authorizeComparison } from '@/lib/authorizeComparison';
 import { askClaudeJSON } from '@/lib/anthropic';
 import { EXTRACTION_SYSTEM } from '@/lib/prompts';
+import { missingListingFields, reconcileListingExtraction } from '@/lib/listingSemantics';
 
 const TYPED_FIELDS = [
   'address', 'rent', 'rent_is_estimate', 'sqft', 'beds', 'baths', 'property_type',
   'pet_policy', 'parking_info', 'utilities_included', 'deposit_amount', 'broker_fee',
   'application_fee', 'other_movein_fees', 'lease_term_months', 'image_urls',
+  'required_fees_status', 'deposit_rule', 'application_fee_basis', 'available_date',
+  'listing_updated_at', 'photo_reliability', 'extraction_evidence',
 ];
 
 function buildPrompt({ sourceUrl, rawText }) {
@@ -18,13 +21,21 @@ ${rawText ?? '(none provided)'}
 """
 
 Extract a JSON object with these possible keys (omit any not stated in the text):
-address (string), rent (number, monthly), rent_is_estimate (boolean, true if listed as a range or "+"),
+address (string), rent (number, monthly), rent_is_estimate (boolean, true only for “starting at”, “from”, a range, or "+"; “fees may apply” alone does not make base rent an estimate),
 sqft (number), beds (number), baths (number), property_type (string, e.g. "studio", "1BR apartment"),
 pet_policy (string, describe what's stated, e.g. "cats allowed, no dogs" or "not specified"),
 parking_info (string), utilities_included (object mapping utility name to boolean, only for utilities mentioned),
-deposit_amount (number), broker_fee (number), application_fee (number),
+deposit_amount (currency amount only), deposit_rule ({ "type": "months_of_rent", "multiplier": number }),
+broker_fee (number), application_fee (number), application_fee_basis ("per_applicant" or "per_household"),
 other_movein_fees (object mapping fee label to number), lease_term_months (number),
+required_fees_status ("unconfirmed" when required/additional fees may apply),
+available_date (YYYY-MM-DD), listing_updated_at (ISO date-time),
+photo_reliability ("representative" when photos are not of the exact unit),
 image_urls (array of strings, only if image URLs are present in the text).
+
+For utilities_included, true means explicitly included and false means explicitly tenant-paid/not included; omit utilities the text does not address.
+For “1 mo security”, return deposit_rule with multiplier 1 and never deposit_amount: 1.
+Also return field_evidence as an object mapping each returned field to a short exact supporting phrase.
 
 Also include "missing_fields": an array of field names from the list above that are NOT stated anywhere in the text.`;
 }
@@ -57,13 +68,16 @@ export async function POST(request, { params }) {
     return Response.json({ error: `Extraction failed: ${err.message}` }, { status: 502 });
   }
 
-  const updates = { raw_extracted: extracted, updated_at: new Date().toISOString() };
+  const resolved = reconcileListingExtraction({ mapped: extracted, prose: extracted, text: rawText });
+  const updates = {
+    raw_extracted: extracted,
+    scraped_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
   for (const field of TYPED_FIELDS) {
-    if (extracted[field] !== undefined) updates[field] = extracted[field];
+    if (resolved[field] !== undefined) updates[field] = resolved[field];
   }
-  updates.missing_fields = Array.isArray(extracted.missing_fields)
-    ? extracted.missing_fields
-    : TYPED_FIELDS.filter((f) => extracted[f] === undefined);
+  updates.missing_fields = missingListingFields(TYPED_FIELDS, resolved);
 
   const { data, error } = await supabase
     .from('comparison_properties')

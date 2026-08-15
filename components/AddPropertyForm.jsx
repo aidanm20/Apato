@@ -155,7 +155,7 @@ export default function AddPropertyForm({ comparisonId, onAdded }) {
 
   return (
     <div className="border-2 border-ink rounded-2xl bg-cream-raised p-5">
-      <p className="text-xs uppercase tracking-wide text-ink/60 font-bold mb-3">Add a property</p>
+      <p className="text-xs uppercase tracking-wide text-ink/60 font-bold mb-3">Add a listing</p>
       <div className="flex gap-2 mb-4 flex-wrap">
         {TABS.map((t) => (
           <button
@@ -207,7 +207,7 @@ export default function AddPropertyForm({ comparisonId, onAdded }) {
           <RLButton onClick={handleLinkSubmit} disabled={busy || !sourceUrl.trim() || (needsManualPaste && !rawText.trim())}>
             {busy
               ? needsManualPaste ? 'Reading listing...' : 'Scraping listing (can take up to a minute)...'
-              : 'Add Property'}
+              : 'Add listing'}
           </RLButton>
         </div>
       )}
@@ -230,7 +230,7 @@ export default function AddPropertyForm({ comparisonId, onAdded }) {
             <p className="text-xs text-ink/60">No tracked listings yet — nothing here to pick from.</p>
           )}
           <RLButton onClick={handleTrackedSubmit} disabled={busy || !selectedTrackedId}>
-            {busy ? 'Adding...' : 'Add Property'}
+            {busy ? 'Adding...' : 'Add listing'}
           </RLButton>
         </div>
       )}
@@ -258,7 +258,7 @@ export default function AddPropertyForm({ comparisonId, onAdded }) {
           />
           <p className="text-xs text-ink/60">You&rsquo;ll fill in the rest of the details after adding.</p>
           <RLButton onClick={handleManualSubmit} disabled={busy}>
-            {busy ? 'Adding...' : 'Add Property'}
+            {busy ? 'Adding...' : 'Add listing'}
           </RLButton>
         </div>
       )}

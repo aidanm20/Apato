@@ -37,13 +37,18 @@ export async function PATCH(request, { params }) {
 
   let appliedFields = [];
   try {
-    const { updates, resolvedFields } = await extractAnswerUpdates(property, question.question_text, answerText);
-    if (Object.keys(updates).length > 0) {
+    const { updates, factStates, resolvedFields } = await extractAnswerUpdates(property, question.question_text, answerText);
+    if (Object.keys(updates).length > 0 || Object.keys(factStates).length > 0) {
       const missing_fields = (property.missing_fields ?? []).filter((f) => !resolvedFields.includes(f));
       await supabase.from('comparison_properties')
-        .update({ ...updates, missing_fields, updated_at: new Date().toISOString() })
+        .update({
+          ...updates,
+          fact_states: { ...(property.fact_states ?? {}), ...factStates },
+          missing_fields,
+          updated_at: new Date().toISOString(),
+        })
         .eq('id', property.id);
-      appliedFields = Object.keys(updates);
+      appliedFields = [...Object.keys(updates), ...Object.keys(factStates)];
     }
   } catch (err) {
     console.error('Answer extraction failed:', err.message);

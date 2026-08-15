@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import Rae from '@/components/Rae';
 import RaeSays from '@/components/RaeSays';
 import RLButton from '@/components/RLButton';
 import Blob from '@/components/Blob';
@@ -32,7 +31,7 @@ export default function Home() {
           <div className="grid md:grid-cols-2 gap-14 md:gap-16 items-center">
             <div>
               <h1 className="font-display font-extrabold text-4xl md:text-5xl text-ink max-w-xl mb-6 leading-[1.15]">
-                Already found a few properties?<br />
+                Already found a few listings?<br />
                 <span className="rl-underline">Let&rsquo;s see which one fits.</span>
               </h1>
               <p className="text-ink/75 max-w-md mb-10 text-lg leading-relaxed">
@@ -184,7 +183,6 @@ function ChatDemo({ winner }) {
           </p>
         </div>
       )}
-      <Rae size={40} className="absolute -top-4 -right-4" />
     </div>
   );
 }

@@ -15,8 +15,8 @@ const STATUS_LABEL = {
 };
 
 const COMPARISON_STATUS_LABEL = {
-  draft: 'Importing properties',
-  conversation: 'Answering questions',
+  draft: 'Adding listings',
+  conversation: 'Setting priorities',
   profile_confirmed: 'Ready to generate',
   generated: 'Results ready',
 };
@@ -40,7 +40,7 @@ function ComparisonCard({ comparison, isMostRecent }) {
       <div className="space-y-1 mb-3">
         {comparison.comparison_properties.map((p) => (
           <div key={p.id} className="flex items-center justify-between text-sm">
-            <span className="truncate">{p.address ?? 'Property (address pending)'}</span>
+            <span className="truncate">{p.address ?? 'Listing (address pending)'}</span>
             <span className="flex items-center gap-2 flex-shrink-0">
               {p.openQuestionCount > 0 && (
                 <span className="text-ink text-xs font-semibold">{p.openQuestionCount} open question{p.openQuestionCount === 1 ? '' : 's'}</span>

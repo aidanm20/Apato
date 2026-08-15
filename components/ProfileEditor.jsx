@@ -23,6 +23,9 @@ function weightsFromPriorities(priorities) {
 }
 
 function toFormState(profile) {
+  const petDetails = profile?.pet_details && typeof profile.pet_details === 'object'
+    ? profile.pet_details
+    : {};
   return {
     commute_destination_address: profile?.commute_destination_address ?? '',
     commute_mode: profile?.commute_mode ?? '',
@@ -30,7 +33,8 @@ function toFormState(profile) {
     kids: profile?.household?.kids ?? '',
     roommates: profile?.household?.roommates ?? '',
     has_pet: profile?.has_pet ?? false,
-    pet_details: profile?.pet_details ?? '',
+    pet_type: petDetails.type ?? (profile?.has_pet ? 'other' : ''),
+    pet_details: petDetails.notes ?? (typeof profile?.pet_details === 'string' ? profile.pet_details : ''),
     needs_parking: profile?.needs_parking ?? false,
     monthly_budget: profile?.monthly_budget ?? '',
     movein_budget: profile?.movein_budget ?? '',
@@ -66,9 +70,10 @@ function hasSecondaryData(profile) {
   );
 }
 
-export default function ProfileEditor({ profile, onSave, onKeepTalking }) {
+export default function ProfileEditor({ profile, onSave, onKeepTalking, embedded = false }) {
   const [form, setForm] = useState(() => toFormState(profile));
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   // Household/avoid-conditions/detail-level/notes are secondary to the
   // decision-driving cards (budget, commute, must-haves, priorities) — keep
   // them collapsed by default so the review screen isn't 8 equal-weight
@@ -93,7 +98,9 @@ export default function ProfileEditor({ profile, onSave, onKeepTalking }) {
         roommates: toNumberOrNull(form.roommates),
       },
       has_pet: form.has_pet,
-      pet_details: form.pet_details || null,
+      pet_details: form.has_pet
+        ? { type: form.pet_type || 'other', notes: form.pet_details || null }
+        : null,
       needs_parking: form.needs_parking,
       monthly_budget: toNumberOrNull(form.monthly_budget),
       movein_budget: toNumberOrNull(form.movein_budget),
@@ -111,16 +118,22 @@ export default function ProfileEditor({ profile, onSave, onKeepTalking }) {
 
   async function handleSave(confirmed) {
     setSaving(true);
-    await onSave(buildPayload(confirmed));
-    setSaving(false);
+    setSaveError('');
+    try {
+      await onSave(buildPayload(confirmed));
+    } catch (error) {
+      setSaveError(error.message || 'Could not save your priorities.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
     <div className="grid sm:grid-cols-2 gap-4">
-      <ProfileCard icon="dollar" color="zest" title="Budget">
+      <ProfileCard icon="dollar" color="zest" title="Housing budgets">
         <div className="flex gap-2">
           <input className={`${fieldClass()} w-1/2`} type="number"
-            placeholder="Monthly $" value={form.monthly_budget} onChange={(e) => update('monthly_budget', e.target.value)} />
+            placeholder="Total monthly $" value={form.monthly_budget} onChange={(e) => update('monthly_budget', e.target.value)} />
           <input className={`${fieldClass()} w-1/2`} type="number"
             placeholder="Move-in cash $" value={form.movein_budget} onChange={(e) => update('movein_budget', e.target.value)} />
         </div>
@@ -213,12 +226,23 @@ export default function ProfileEditor({ profile, onSave, onKeepTalking }) {
               </label>
             </div>
             {form.has_pet && (
-              <input
-                className={`${fieldClass()} mt-2`}
-                placeholder="Pet details"
-                value={form.pet_details}
-                onChange={(e) => update('pet_details', e.target.value)}
-              />
+              <div className="grid grid-cols-1 sm:grid-cols-[9rem_1fr] gap-2 mt-2">
+                <select
+                  className={fieldClass()}
+                  value={form.pet_type}
+                  onChange={(e) => update('pet_type', e.target.value)}
+                >
+                  <option value="cat">Cat</option>
+                  <option value="dog">Dog</option>
+                  <option value="other">Other / multiple</option>
+                </select>
+                <input
+                  className={fieldClass()}
+                  placeholder="Number, size, breed, or other details"
+                  value={form.pet_details}
+                  onChange={(e) => update('pet_details', e.target.value)}
+                />
+              </div>
             )}
           </ProfileCard>
 
@@ -243,18 +267,29 @@ export default function ProfileEditor({ profile, onSave, onKeepTalking }) {
       )}
 
       <div className="sm:col-span-2 flex flex-wrap items-center gap-3 pt-2">
-        <RLButton onClick={() => handleSave(true)} disabled={saving}>
-          {saving ? 'Saving...' : 'Confirm'}
-        </RLButton>
-        <RLButton variant="secondary" onClick={() => handleSave(false)} disabled={saving}>
-          Save Edits
-        </RLButton>
-        <button
-          onClick={onKeepTalking}
-          className="text-sm px-4 py-2 rounded-full text-ink/60 hover:underline font-semibold"
-        >
-          Keep Talking to Rae
-        </button>
+        {saveError && <p role="alert" className="w-full text-sm font-semibold text-coral">{saveError}</p>}
+        {embedded ? (
+          <RLButton onClick={() => handleSave(true)} disabled={saving}>
+            {saving ? 'Refreshing results...' : 'Save & refresh results'}
+          </RLButton>
+        ) : (
+          <>
+            <RLButton onClick={() => handleSave(true)} disabled={saving}>
+              {saving ? 'Saving...' : 'Confirm'}
+            </RLButton>
+            <RLButton variant="secondary" onClick={() => handleSave(false)} disabled={saving}>
+              Save Edits
+            </RLButton>
+          </>
+        )}
+        {onKeepTalking && (
+          <button
+            onClick={onKeepTalking}
+            className="text-sm px-4 py-2 rounded-full text-ink/60 hover:underline font-semibold"
+          >
+            {embedded ? 'Edit the 7 answers' : 'Keep Talking to Rae'}
+          </button>
+        )}
       </div>
     </div>
   );

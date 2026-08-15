@@ -5,7 +5,7 @@ import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { PROPERTY_COLOR } from '@/lib/chartColors';
 import { COMMUTE_MODES, COMMUTE_MODE_LABEL } from '@/lib/commuteModes';
-import { AMENITY_CATEGORY_KEYWORDS } from '@/lib/amenityCategories';
+import { AMENITY_CATEGORY_KEYWORDS, buildAmenityCategories } from '@/lib/amenityCategories';
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
 
@@ -32,10 +32,23 @@ export default function MapView({ comparisonId, properties, profile, commuteByPr
   const hasWorkDestination = profile?.commute_lat != null && profile?.commute_lng != null;
   const initialMode = profile?.commute_mode || 'walk';
 
-  const destinationOptions = useMemo(() => [
-    ...(hasWorkDestination ? [{ type: 'work', label: 'Work / commute' }] : []),
-    ...AMENITY_CATEGORY_KEYWORDS.map((c) => ({ type: c.type, label: c.label })),
-  ], [hasWorkDestination]);
+  const destinationOptions = useMemo(() => {
+    const personalized = buildAmenityCategories(profile).map((category) => ({
+      type: category.key ?? category.type,
+      label: category.label,
+    }));
+    const defaults = AMENITY_CATEGORY_KEYWORDS.map((category) => ({ type: category.type, label: category.label }));
+    const seen = new Set();
+    return [
+      ...(hasWorkDestination ? [{ type: 'work', label: 'Work / commute' }] : []),
+      ...personalized,
+      ...defaults,
+    ].filter((option) => {
+      if (seen.has(option.type)) return false;
+      seen.add(option.type);
+      return true;
+    });
+  }, [hasWorkDestination, profile]);
 
   const [mode, setMode] = useState(initialMode);
   const [destinationType, setDestinationType] = useState(hasWorkDestination ? 'work' : destinationOptions[0]?.type);

@@ -16,7 +16,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "RentLens",
+  title: "RentWise",
   description: "Compare the properties you've already found — costs, commute, and fit for your real life.",
 };
 
@@ -34,7 +34,7 @@ export default function RootLayout({
         <header className="sticky top-0 z-40 bg-cream/95 backdrop-blur border-b-2 border-ink">
           <div className="flex items-center justify-between px-6 py-3.5 max-w-6xl mx-auto">
             <Link href="/" className="font-display font-extrabold text-lg tracking-tight text-ink">
-              RentLens
+              RentWise
             </Link>
             <div className="flex items-center gap-3">
               <Link

@@ -28,6 +28,8 @@ describe('structured profile patches', () => {
 
     expect(updates.monthly_budget).toBe(3200);
     expect(updates.commute_destination_address).toBe('Grand Central');
+    expect(updates.commute_lat).toBeNull();
+    expect(updates.commute_lng).toBeNull();
     expect(updates.structured_requirements[0].strength).toBe('firm');
     expect(updates.pairwise_preferences[0].tolerance.amount).toBe(200);
     expect(updates.priorities).toBeUndefined();

@@ -8,7 +8,11 @@ import {
   adaptiveResultForAction,
   recordQuestionAsked,
 } from '@/lib/adaptiveQuestion';
-import { renderObservations } from '@/lib/ai/raeDecisionCopy';
+import {
+  firstTurnGroundingContext,
+  renderFirstTurnMessages,
+  renderObservations,
+} from '@/lib/ai/raeDecisionCopy';
 import { DecisionStateSchema, ExplainResultSchema, PropertyFactStateSchema } from '@/lib/ai/contracts';
 
 function confirmed(value) {
@@ -16,13 +20,23 @@ function confirmed(value) {
 }
 
 function fixture() {
+  const allUtilitiesIncluded = {
+    heat: true,
+    hot_water: true,
+    electricity: true,
+    gas: true,
+    water: true,
+    internet: true,
+  };
   const properties = [
     {
       id: 'A', label: 'A', rent: 2750, user_confirmed: true,
+      utilities_included: allUtilitiesIncluded,
       fact_states: { commute: confirmed(34), laundry: confirmed('shared'), elevator: confirmed(true) },
     },
     {
       id: 'B', label: 'B', rent: 3000, user_confirmed: true,
+      utilities_included: allUtilitiesIncluded,
       fact_states: { commute: confirmed(18), laundry: confirmed('in_unit'), elevator: confirmed(true) },
     },
   ];
@@ -76,6 +90,78 @@ describe('comparison decision vertical slice', () => {
     expect(chooseDecisionAction(analysis)).toBe('request_listing_confirmation');
   });
 
+  it('checks the housing budget against total recurring cost, not listed rent alone', () => {
+    const input = fixture();
+    input.profile.monthly_budget = 3100;
+    input.properties[0].rent = 3000;
+    input.properties[0].utilities_included = {
+      heat: false,
+      hot_water: false,
+      electricity: false,
+      gas: false,
+      water: false,
+      internet: false,
+    };
+
+    const analysis = analyzeComparison(input);
+    const conflict = analysis.confirmed_conflicts.find((item) => item.property_id === 'A' && item.field === 'monthly_rent');
+
+    expect(conflict).toBeDefined();
+    expect(conflict.observed_value).toBeGreaterThan(input.properties[0].rent);
+  });
+
+  it('honors a higher total-cost ceiling when the explicit commute condition is met', () => {
+    const input = fixture();
+    const allUtilitiesIncluded = {
+      heat: true,
+      hot_water: true,
+      electricity: true,
+      gas: true,
+      water: true,
+      internet: true,
+    };
+    input.profile.monthly_budget = 2800;
+    input.profile.structured_requirements = [{
+      id: 'monthly_budget',
+      field: 'monthly_rent',
+      kind: 'requirement',
+      strength: 'firm',
+      desired_value: 2800,
+      label: 'Total monthly housing budget',
+      source: 'conversation',
+      evidence_text: 'I can stretch to $3,300 if the commute is under 30 minutes.',
+      exceptions: [{
+        allowed_value: 3300,
+        when: { field: 'commute', operator: 'lte', value: 30 },
+      }],
+    }];
+    input.properties[0].rent = 3100;
+    input.properties[0].utilities_included = allUtilitiesIncluded;
+    input.properties[0].fact_states.commute = confirmed(25);
+    input.properties[1].rent = 3100;
+    input.properties[1].utilities_included = allUtilitiesIncluded;
+    input.properties[1].fact_states.commute = confirmed(40);
+
+    const analysis = analyzeComparison(input);
+    const budgetConflicts = analysis.confirmed_conflicts.filter((item) => item.requirement_id === 'monthly_budget');
+
+    expect(budgetConflicts.map((item) => item.property_id)).toEqual(['B']);
+  });
+
+  it('flags unresolved recurring costs instead of treating them as zero', () => {
+    const input = fixture();
+    delete input.properties[0].utilities_included;
+    input.properties[0].missing_fields = ['utilities_included'];
+
+    const analysis = analyzeComparison(input);
+
+    expect(analysis.unknowns.verification).toContainEqual(expect.objectContaining({
+      property_id: 'A',
+      field: 'monthly_rent',
+      requirement_label: 'Total monthly housing budget',
+    }));
+  });
+
   it('flags an unknown firm fact for verification without turning it into a question', () => {
     const input = fixture();
     input.properties[1].fact_states.elevator = { status: 'unknown', value: null };
@@ -86,7 +172,7 @@ describe('comparison decision vertical slice', () => {
       expect.objectContaining({ property_id: 'B', field: 'elevator', classification: 'verification_unknown' }),
     ]);
     expect(analysis.interventions.some((item) => item.type === 'ask_user' && item.unknown_items.length)).toBe(false);
-    expect(renderObservations(analysis)).toContain('B doesn’t confirm an elevator. I’ll flag that as a must-check.');
+    expect(renderObservations(analysis)).toEqual([]);
   });
 
   it('groups multiple verification unknowns into one silent observation', () => {
@@ -108,7 +194,7 @@ describe('comparison decision vertical slice', () => {
     expect(verificationInterventions).toHaveLength(1);
     expect(verificationInterventions[0].unknown_items).toHaveLength(2);
     expect(analysis.interventions.filter((item) => item.type === 'ask_user')).toEqual([]);
-    expect(renderObservations(analysis)).toHaveLength(1);
+    expect(renderObservations(analysis)).toEqual([]);
   });
 
   it('marks one conflicting property as a poor fit without asking to loosen the rule', () => {
@@ -118,7 +204,68 @@ describe('comparison decision vertical slice', () => {
 
     expect(analysis.property_outcomes.find((item) => item.property_id === 'A')?.viability).toBe('conflicting_fit');
     expect(analysis.interventions.some((item) => item.type === 'ask_user')).toBe(false);
-    expect(renderObservations(analysis)).toContain('A misses your elevator must-have, so I’d treat it as a poor fit for now.');
+    expect(renderObservations(analysis)).toContain('A is a walk-up, which clashes with one of your hard nos.');
+  });
+
+  it('opens with Rae\'s analysis and one decision question instead of asking the renter to start', () => {
+    const messages = renderFirstTurnMessages({
+      propertyCount: 3,
+      observations: ['A conflicts with your elevator requirement.'],
+      questionMessage: 'C costs $180 more but saves 14 minutes each way. Which matters more?',
+      nextAction: 'ask_question',
+    });
+
+    expect(messages).toEqual([
+      'Hi, I’m Rae. Let me take a look at your listings and priorities.',
+      'I have one quick question before we compare them. A conflicts with your elevator requirement. C costs $180 more but saves 14 minutes each way. Which matters more?',
+    ]);
+    expect(messages.join(' ')).not.toMatch(/anything else|tell me what matters/i);
+  });
+
+  it('uses a lifestyle detail in Rae’s greeting without inventing a listing claim', () => {
+    const messages = renderFirstTurnMessages({
+      profile: { lifestyle_preferences: { interests: ['live_music'] } },
+      questionMessage: 'Which matters more?',
+      nextAction: 'ask_question',
+    });
+
+    expect(messages[0]).toBe('Hi, I’m Rae. Let me take a look at your listings and priorities.');
+    expect(messages[1]).toContain('Live music—nice.');
+    expect(messages[1]).toContain('I have one quick question before we compare them.');
+  });
+
+  it('grounds AI-written opening copy in explicit profile and conflict data', () => {
+    const context = firstTurnGroundingContext({
+      profile: {
+        monthly_budget: 3000,
+        lifestyle_preferences: {
+          interests: ['museums_arts', 'fitness'],
+          cuisines: ['japanese'],
+          grocery_habit: 'walk_nearby',
+        },
+      },
+      properties: [{ label: 'A', rent: 3200 }, { label: 'B', rent: 3300 }],
+      analysis: {
+        confirmed_conflicts: [{
+          property_label: 'A', field: 'monthly_rent', observed_value: 3280,
+          requirement_label: 'Total monthly housing budget',
+        }],
+      },
+      result: {
+        next_action: 'ask_question',
+        message: 'Both options are over budget. Keep that limit firm, or compare them anyway?',
+        options: [{ label: 'Keep it firm' }, { label: 'Compare them anyway' }],
+      },
+    });
+
+    expect(context.renter).toMatchObject({
+      total_monthly_budget: 3000,
+      interests: ['Museums & galleries', 'Fitness'],
+      favorite_cuisines: ['Japanese'],
+    });
+    expect(context.confirmed_conflicts[0]).toMatchObject({ field: 'monthly_rent', observed_value: 3280 });
+    expect(context.answer_options).toEqual(['Keep it firm', 'Compare them anyway']);
+    expect(context).not.toHaveProperty('unknowns');
   });
 
   it('only asks to loosen a firm rule when every option conflicts, and the flexible chip really patches it', () => {
@@ -135,10 +282,26 @@ describe('comparison decision vertical slice', () => {
     const state = applyQuestionOption(recordQuestionAsked(input.state, question), question, flexible);
     const rerun = analyzeComparison({ ...input, profile, state });
 
-    expect(question.message).toBe('Both are walk-ups, which hits one of your hard nos. Keep that rule, or compare them anyway?');
+    expect(question.message).toBe('Both are walk-ups, which hits one of your hard nos; keep that rule, or compare them anyway?');
     expect(profile.structured_requirements[0].strength).toBe('preference');
     expect(rerun.confirmed_conflicts).toEqual([]);
     expect(rerun.interventions.some((item) => item.type === 'ask_user')).toBe(false);
+  });
+
+  it('phrases an all-options budget conflict with brief empathy', () => {
+    const input = fixture();
+    input.profile.monthly_budget = 2500;
+    input.profile.structured_requirements = [{
+      id: 'monthly_budget', field: 'monthly_rent', kind: 'requirement', strength: 'firm',
+      desired_value: 2500, label: 'Total monthly housing budget', exceptions: [], source: 'profile',
+      evidence_text: 'Selected $2,500 per month.',
+    }];
+    const analysis = analyzeComparison(input);
+    const question = adaptiveResultForAction('ask_question', analysis);
+
+    expect(question.message).toBe(
+      'I’m sorry—both options are over your total monthly budget. Do you want to keep that limit firm, or compare them anyway?',
+    );
   });
 
   it('can generate a cost-versus-laundry question when it is the primary unresolved trade-off', () => {
