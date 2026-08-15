@@ -26,14 +26,14 @@ Core flow: import properties (`/compare/new`, paste/import from Zillow/StreetEas
 
 - Supports comparing 2-3 properties per comparison (import capped at 3).
 - Property import can pull from listing sites or be entered/edited manually; each property must be user-confirmed before continuing.
-- Profile is built via AI conversation, then is user-editable and must be explicitly confirmed before comparison generation.
+- Priorities are built through the guided questions and Rae conversation. A collapsed Priority Profile on Results lets the user review or edit them; saving refreshes the result.
 - Results include: cost reality (estimated costs + move-in cash), priority fit, lifestyle fit, must-haves check, a questions panel, an AI agent for follow-up, and an explore mode for recalculating scenarios.
 - Currently NYC-only in practice (transit commute assumptions, broker-fee cost modeling, StreetEasy as a named import source); multi-city support is a known future expansion, not yet built.
 - Early MVP stage — validating whether the comparison flow itself is useful, not yet optimized for scale or a large existing user base.
 
 ## Brand Commitments
 
-Product name: **RentLens** (rebranded from "Reimagine Renting" as part of the RentLens visual relaunch; repo/package name `apartment-compare` is an internal/technical name only, not the brand). The brand is carried by a persistent mascot character, **Rae**, who narrates the flow via a speech bubble on every step.
+Product name: **RentWise** (rebranded from "Reimagine Renting" as part of the RentWise visual relaunch; repo/package name `apartment-compare` is an internal/technical name only, not the brand). The brand is carried by a persistent mascot character, **Rae**, who narrates the flow via a speech bubble on every step.
 
 **"Rental Case" is the user-facing term** for what the code calls a comparison — a persistent workspace holding priorities, listings, results, and (eventually) tasks/comments/status. UI copy should say "Rental Case," not "comparison"; code identifiers, table names (`comparisons`, `comparison_properties`), and API routes (`/api/comparisons/...`) stay as-is — renaming those is out of scope until/unless a real schema migration is planned.
 

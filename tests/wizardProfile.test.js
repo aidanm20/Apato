@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   answersFromLegacyWizardSummary,
+  answersFromProfile,
   profileHasDecisionInputs,
   updatesFromWizardAnswers,
 } from '@/lib/wizardProfile';
@@ -36,6 +37,134 @@ describe('wizard profile persistence', () => {
     expect(profileHasDecisionInputs({ must_haves: ['Elevator'] })).toBe(true);
     expect(profileHasDecisionInputs({ structured_requirements: [{ id: 'elevator' }] })).toBe(true);
     expect(profileHasDecisionInputs({})).toBe(false);
+  });
+
+  it('stores coordinates from a selected commute suggestion', () => {
+    const updates = updatesFromWizardAnswers({
+      commute: {
+        address: 'Grand Central Terminal, 89 E 42nd St, New York, NY 10017',
+        lat: 40.7527,
+        lng: -73.9772,
+        mapboxId: 'example',
+      },
+    });
+
+    expect(updates).toMatchObject({
+      commute_destination_address: 'Grand Central Terminal, 89 E 42nd St, New York, NY 10017',
+      commute_lat: 40.7527,
+      commute_lng: -73.9772,
+    });
+  });
+
+  it('clears stale coordinates when a legacy text destination changes', () => {
+    const updates = updatesFromWizardAnswers(
+      { commute: 'Times Square, New York' },
+      { commute_destination_address: 'Grand Central', commute_lat: 40.7527, commute_lng: -73.9772 },
+    );
+
+    expect(updates).toMatchObject({ commute_lat: null, commute_lng: null });
+  });
+
+  it('stores direct pet, parking, and commute-mode answers', () => {
+    const updates = updatesFromWizardAnswers({
+      commute: {
+        address: 'Grand Central, New York, NY', lat: 40.7533, lng: -73.9768, mode: 'transit',
+      },
+      pet: { id: 'dog', hasPet: true, notes: 'One 35 lb dog' },
+      parking: { id: 'on_site_required', needsParking: true },
+    });
+
+    expect(updates).toMatchObject({
+      commute_mode: 'transit',
+      has_pet: true,
+      pet_details: { type: 'dog', notes: 'One 35 lb dog' },
+      needs_parking: true,
+      parking_preferences: { type: 'on_site_required', max_monthly: null },
+    });
+  });
+
+  it('stores the four-bucket home board and Daily life answers', () => {
+    const updates = updatesFromWizardAnswers({
+      home_priorities: {
+        ratings: {
+          'Walk-up': 'must_avoid',
+          'Shared laundry': 'prefer_avoid',
+          'Outdoor space': 'nice_to_have',
+          'Elevator building': 'must_have',
+        },
+      },
+      lifestyle: {
+        interests: ['live_music', 'parks'],
+        cuisines: ['korean'],
+        grocery_habit: 'walk_nearby',
+      },
+    });
+
+    expect(updates.must_haves).toEqual(['Elevator building']);
+    expect(updates.avoid_conditions).toEqual(['Walk-up']);
+    expect(updates.home_preferences.ratings).toMatchObject({
+      'Shared laundry': 'prefer_avoid',
+      'Outdoor space': 'nice_to_have',
+    });
+    expect(updates.lifestyle_preferences).toEqual({
+      interests: ['live_music', 'parks'],
+      cuisines: ['korean'],
+      grocery_habit: 'walk_nearby',
+    });
+    expect(updates.priorities).toEqual(expect.arrayContaining([
+      expect.objectContaining({ dimension: 'Grocery access', source: 'lifestyle_wizard' }),
+      expect.objectContaining({ dimension: 'Korean food', source: 'lifestyle_wizard' }),
+    ]));
+    expect(updates.structured_requirements).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'wizard_elevator', desired_value: true }),
+    ]));
+  });
+
+  it('does not erase practical needs when those optional wizard questions are skipped', () => {
+    const updates = updatesFromWizardAnswers({}, {
+      has_pet: true,
+      needs_parking: true,
+      parking_preferences: { type: 'street_ok' },
+    });
+
+    expect(updates.has_pet).toBeUndefined();
+    expect(updates.needs_parking).toBeUndefined();
+    expect(updates.parking_preferences).toBeUndefined();
+  });
+
+  it('restores saved profile data into all seven editable priority steps', () => {
+    const answers = answersFromProfile({
+      monthly_budget: 3200,
+      free_text_notes: 'Monthly housing budget context: I can stretch for a short commute.',
+      commute_destination_address: 'Grand Central Terminal, New York, NY',
+      commute_lat: 40.7527,
+      commute_lng: -73.9772,
+      commute_mode: 'transit',
+      has_pet: true,
+      pet_details: { type: 'dog', notes: 'One 35 lb dog' },
+      needs_parking: true,
+      parking_preferences: { type: 'nearby_paid_ok', max_monthly: 250 },
+      home_preferences: {
+        ratings: {
+          'Walk-up': 'must_avoid',
+          'Outdoor space': 'nice_to_have',
+        },
+      },
+      lifestyle_preferences: {
+        interests: ['parks'],
+        cuisines: ['japanese'],
+        grocery_habit: 'walk_nearby',
+      },
+    });
+
+    expect(answers).toMatchObject({
+      budget: { amount: 3200, context: 'I can stretch for a short commute.' },
+      commute: { address: 'Grand Central Terminal, New York, NY', mode: 'transit' },
+      pet: { id: 'dog', hasPet: true, notes: 'One 35 lb dog' },
+      parking: { id: 'nearby_paid_ok', needsParking: true, maxMonthly: 250 },
+      home_priorities: { ratings: { 'Walk-up': 'must_avoid', 'Outdoor space': 'nice_to_have' } },
+      lifestyle: { interests: ['parks'], cuisines: ['japanese'], grocery_habit: 'walk_nearby' },
+    });
   });
 
   it('recovers answers from a legacy synthetic wizard message', () => {

@@ -56,11 +56,9 @@ function NewComparisonPageInner() {
     return <TaskChoiceScreen />;
   }
 
-  // Reopening an existing Rental Case to add another listing (from the results
-  // page's ADD ANOTHER LISTING action) always behaves as compare mode — the
-  // workspace switches from single-listing to comparison state without
-  // creating a different case (per the "one workspace" product model).
-  return <ImportFlow mode={existingId ? 'compare' : mode} existingId={existingId} />;
+  // Existing cases normally retain their original mode. The explicit
+  // "Add another listing" action passes mode=compare to widen a single review.
+  return <ImportFlow mode={mode} existingId={existingId} />;
 }
 
 function TaskChoiceScreen() {
@@ -119,20 +117,20 @@ function TaskChoiceScreen() {
 
 const MODE_COPY = {
   compare: {
-    title: 'Import Your Properties',
-    intro: 'Add up to three properties you’ve already found. Confirm each one is correct before continuing.',
-    emptyHint: 'Paste a listing link, pick a tracked listing, or enter details manually to add your first property.',
+    title: 'Add your listings',
+    intro: 'Add up to three listings you’ve already found. Confirm each one before moving on.',
+    emptyHint: 'Paste a listing link, pick a tracked listing, or enter details manually to add your first listing.',
     max: 3,
     min: 2,
-    belowMinHint: ' — add at least 2 to compare',
+    belowMinHint: 'add at least 2 to compare',
   },
   single: {
-    title: 'Add the Apartment You Have in Mind',
+    title: 'Add your listing',
     intro: 'Add the listing you’re considering. Confirm it’s correct before continuing.',
-    emptyHint: 'Paste a listing link, pick a tracked listing, or enter details manually to add the apartment.',
+    emptyHint: 'Paste a listing link, pick a tracked listing, or enter details manually to add it.',
     max: 1,
     min: 1,
-    belowMinHint: ' — add the apartment to continue',
+    belowMinHint: 'add the apartment to continue',
   },
 };
 
@@ -184,9 +182,10 @@ function ImportFlow({ mode, existingId }) {
       body: JSON.stringify(fields),
     });
     const data = await res.json();
-    if (res.ok) {
-      setProperties((prev) => prev.map((p) => (p.id === propertyId ? data.property : p)));
-    }
+    if (!res.ok) throw new Error(data.error || 'Could not save this listing.');
+
+    setProperties((prev) => prev.map((p) => (p.id === propertyId ? data.property : p)));
+    return data.property;
   }
 
   async function handleDeleteProperty(propertyId) {
@@ -209,6 +208,10 @@ function ImportFlow({ mode, existingId }) {
 
   const confirmedCount = properties.filter((p) => p.user_confirmed).length;
   const needsConfirmation = properties.length > 0 && confirmedCount < properties.length;
+  const continueRequirements = [
+    ...(properties.length < copy.min ? [copy.belowMinHint] : []),
+    ...(needsConfirmation ? ['confirm each added listing'] : []),
+  ];
 
   return (
     <main className="relative min-h-screen overflow-hidden">
@@ -217,7 +220,13 @@ function ImportFlow({ mode, existingId }) {
       <Blob top="20%" left="6%" color="zest" size={180} shape={2} opacity={0.28} />
       <Blob top="60%" left="82%" color="signal" size={190} shape={3} opacity={0.25} />
       <div className="relative px-6 py-10 max-w-3xl mx-auto">
-      {comparisonId && <StepNav comparisonId={comparisonId} currentIndex={0} furthestIndex={furthestStepIndex('draft')} />}
+      {comparisonId && (
+        <StepNav
+          comparisonId={comparisonId}
+          currentIndex={0}
+          furthestIndex={canContinue ? furthestStepIndex('draft') : 0}
+        />
+      )}
 
       <h1 className="font-display font-extrabold text-2xl mb-1">{copy.title}</h1>
       <p className="text-ink/70 mb-6">{copy.intro}</p>
@@ -247,12 +256,12 @@ function ImportFlow({ mode, existingId }) {
       )}
 
       <div className="flex items-center gap-4">
-        <RLButton disabled={!canContinue} onClick={() => router.push(`/compare/${comparisonId}`)}>
+        <RLButton disabled={!canContinue} onClick={() => router.push(`/compare/${comparisonId}/chat`)}>
           Continue
         </RLButton>
         <p className="text-sm text-ink/60">
           {properties.length}/{copy.max} added
-          {needsConfirmation ? ' — confirm each one to continue' : properties.length < copy.min ? copy.belowMinHint : ''}
+          {continueRequirements.length > 0 ? ` — ${continueRequirements.join(' and ')}` : ''}
         </p>
       </div>
       </div>

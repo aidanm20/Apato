@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import Rae from '@/components/Rae';
 import RaeSays from '@/components/RaeSays';
 import RLButton from '@/components/RLButton';
 import Blob from '@/components/Blob';
@@ -184,7 +183,6 @@ function ChatDemo({ winner }) {
           </p>
         </div>
       )}
-      <Rae size={40} className="absolute -top-4 -right-4" />
     </div>
   );
 }

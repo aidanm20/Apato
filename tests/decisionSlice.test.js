@@ -8,7 +8,11 @@ import {
   adaptiveResultForAction,
   recordQuestionAsked,
 } from '@/lib/adaptiveQuestion';
-import { renderFirstTurnMessages, renderObservations } from '@/lib/ai/raeDecisionCopy';
+import {
+  firstTurnGroundingContext,
+  renderFirstTurnMessages,
+  renderObservations,
+} from '@/lib/ai/raeDecisionCopy';
 import { DecisionStateSchema, ExplainResultSchema, PropertyFactStateSchema } from '@/lib/ai/contracts';
 
 function confirmed(value) {
@@ -168,7 +172,7 @@ describe('comparison decision vertical slice', () => {
       expect.objectContaining({ property_id: 'B', field: 'elevator', classification: 'verification_unknown' }),
     ]);
     expect(analysis.interventions.some((item) => item.type === 'ask_user' && item.unknown_items.length)).toBe(false);
-    expect(renderObservations(analysis)).toContain('B doesn’t confirm an elevator, so I’ll flag that as a must-check.');
+    expect(renderObservations(analysis)).toEqual([]);
   });
 
   it('groups multiple verification unknowns into one silent observation', () => {
@@ -190,7 +194,7 @@ describe('comparison decision vertical slice', () => {
     expect(verificationInterventions).toHaveLength(1);
     expect(verificationInterventions[0].unknown_items).toHaveLength(2);
     expect(analysis.interventions.filter((item) => item.type === 'ask_user')).toEqual([]);
-    expect(renderObservations(analysis)).toHaveLength(1);
+    expect(renderObservations(analysis)).toEqual([]);
   });
 
   it('marks one conflicting property as a poor fit without asking to loosen the rule', () => {
@@ -200,21 +204,68 @@ describe('comparison decision vertical slice', () => {
 
     expect(analysis.property_outcomes.find((item) => item.property_id === 'A')?.viability).toBe('conflicting_fit');
     expect(analysis.interventions.some((item) => item.type === 'ask_user')).toBe(false);
-    expect(renderObservations(analysis)).toContain('A misses your elevator must-have, so I’d treat it as a poor fit for now.');
+    expect(renderObservations(analysis)).toContain('A is a walk-up, which clashes with one of your hard nos.');
   });
 
   it('opens with Rae\'s analysis and one decision question instead of asking the renter to start', () => {
     const messages = renderFirstTurnMessages({
       propertyCount: 3,
-      observations: ['A misses your elevator must-have, so I’d treat it as a poor fit for now.'],
+      observations: ['A conflicts with your elevator requirement.'],
       questionMessage: 'C costs $180 more but saves 14 minutes each way. Which matters more?',
+      nextAction: 'ask_question',
     });
 
     expect(messages).toEqual([
-      'Hi, I’m Rae. I’ve reviewed all three options and what matters to you.',
-      'A misses your elevator must-have, so I’d treat it as a poor fit for now. C costs $180 more but saves 14 minutes each way. Which matters more?',
+      'Hi, I’m Rae. Let me take a look at your listings and priorities.',
+      'I have one quick question before we compare them. A conflicts with your elevator requirement. C costs $180 more but saves 14 minutes each way. Which matters more?',
     ]);
     expect(messages.join(' ')).not.toMatch(/anything else|tell me what matters/i);
+  });
+
+  it('uses a lifestyle detail in Rae’s greeting without inventing a listing claim', () => {
+    const messages = renderFirstTurnMessages({
+      profile: { lifestyle_preferences: { interests: ['live_music'] } },
+      questionMessage: 'Which matters more?',
+      nextAction: 'ask_question',
+    });
+
+    expect(messages[0]).toBe('Hi, I’m Rae. Let me take a look at your listings and priorities.');
+    expect(messages[1]).toContain('Live music—nice.');
+    expect(messages[1]).toContain('I have one quick question before we compare them.');
+  });
+
+  it('grounds AI-written opening copy in explicit profile and conflict data', () => {
+    const context = firstTurnGroundingContext({
+      profile: {
+        monthly_budget: 3000,
+        lifestyle_preferences: {
+          interests: ['museums_arts', 'fitness'],
+          cuisines: ['japanese'],
+          grocery_habit: 'walk_nearby',
+        },
+      },
+      properties: [{ label: 'A', rent: 3200 }, { label: 'B', rent: 3300 }],
+      analysis: {
+        confirmed_conflicts: [{
+          property_label: 'A', field: 'monthly_rent', observed_value: 3280,
+          requirement_label: 'Total monthly housing budget',
+        }],
+      },
+      result: {
+        next_action: 'ask_question',
+        message: 'Both options are over budget. Keep that limit firm, or compare them anyway?',
+        options: [{ label: 'Keep it firm' }, { label: 'Compare them anyway' }],
+      },
+    });
+
+    expect(context.renter).toMatchObject({
+      total_monthly_budget: 3000,
+      interests: ['Museums & galleries', 'Fitness'],
+      favorite_cuisines: ['Japanese'],
+    });
+    expect(context.confirmed_conflicts[0]).toMatchObject({ field: 'monthly_rent', observed_value: 3280 });
+    expect(context.answer_options).toEqual(['Keep it firm', 'Compare them anyway']);
+    expect(context).not.toHaveProperty('unknowns');
   });
 
   it('only asks to loosen a firm rule when every option conflicts, and the flexible chip really patches it', () => {
@@ -235,6 +286,22 @@ describe('comparison decision vertical slice', () => {
     expect(profile.structured_requirements[0].strength).toBe('preference');
     expect(rerun.confirmed_conflicts).toEqual([]);
     expect(rerun.interventions.some((item) => item.type === 'ask_user')).toBe(false);
+  });
+
+  it('phrases an all-options budget conflict with brief empathy', () => {
+    const input = fixture();
+    input.profile.monthly_budget = 2500;
+    input.profile.structured_requirements = [{
+      id: 'monthly_budget', field: 'monthly_rent', kind: 'requirement', strength: 'firm',
+      desired_value: 2500, label: 'Total monthly housing budget', exceptions: [], source: 'profile',
+      evidence_text: 'Selected $2,500 per month.',
+    }];
+    const analysis = analyzeComparison(input);
+    const question = adaptiveResultForAction('ask_question', analysis);
+
+    expect(question.message).toBe(
+      'I’m sorry—both options are over your total monthly budget. Do you want to keep that limit firm, or compare them anyway?',
+    );
   });
 
   it('can generate a cost-versus-laundry question when it is the primary unresolved trade-off', () => {

@@ -10,7 +10,7 @@ import {
 } from '@/lib/adaptiveQuestion';
 import { interpretDecisionInput } from '@/lib/ai/interpretDecisionInput';
 import {
-  renderFirstTurnMessages,
+  generateFirstTurnMessages,
   renderObservations,
   renderPatchAcknowledgement,
 } from '@/lib/ai/raeDecisionCopy';
@@ -92,11 +92,21 @@ function profileSummary(profile) {
   return {
     monthly_budget: profile?.monthly_budget ?? null,
     commute_destination: profile?.commute_destination_address ?? null,
+    commute_mode: profile?.commute_mode ?? null,
+    commute_lat: profile?.commute_lat ?? null,
+    commute_lng: profile?.commute_lng ?? null,
+    has_pet: profile?.has_pet ?? false,
+    pet_details: profile?.pet_details ?? null,
+    needs_parking: profile?.needs_parking ?? false,
+    parking_preferences: profile?.parking_preferences ?? null,
     must_haves: profile?.must_haves ?? [],
     avoid_conditions: profile?.avoid_conditions ?? [],
     free_text_notes: profile?.free_text_notes ?? null,
     structured_requirements: profile?.structured_requirements ?? [],
     pairwise_preferences: profile?.pairwise_preferences ?? [],
+    priorities: profile?.priorities ?? [],
+    lifestyle_preferences: profile?.lifestyle_preferences ?? {},
+    home_preferences: profile?.home_preferences ?? {},
   };
 }
 
@@ -105,26 +115,66 @@ function isMissingStructuredProfileColumn(error) {
     .test(error?.message ?? '');
 }
 
+function isStaleTemplateOpening(message) {
+  if (message.role !== 'assistant') return false;
+  const content = String(message.content ?? '');
+  return [
+    'Hi, I’m Rae. Let me take a look at your listings and priorities.',
+    'Hi, I’m Rae. I’ve looked through your listings and priorities.',
+    'Hi, I’m Rae. I’ve reviewed',
+  ].some((text) => content.startsWith(text))
+    || /is part of your routine, so I’ll include what’s nearby/i.test(content)
+    || /I’ve got what I need(?:—|\.).*(?:compare|conflicts with your)/i.test(content);
+}
+
+function isMissingParkingPreferencesColumn(error) {
+  return /parking_preferences.*column|column.*parking_preferences/i.test(error?.message ?? '');
+}
+
+function isMissingLifestylePreferencesColumn(error) {
+  return /(?:lifestyle_preferences|home_preferences).*column|column.*(?:lifestyle_preferences|home_preferences)/i.test(error?.message ?? '');
+}
+
 async function persistWizardAnswers(profile, answers) {
   const updates = updatesFromWizardAnswers(answers, profile);
-  let { data, error } = await supabase
-    .from('user_profiles')
-    .update({ ...updates, updated_at: new Date().toISOString() })
-    .eq('id', profile.id)
-    .select()
-    .single();
-  if (error && isMissingStructuredProfileColumn(error)) {
-    const { structured_requirements, ...legacyUpdates } = updates;
+  const compatibleUpdates = { ...updates };
+  const locallyPreserved = {};
+  let data;
+  let error;
+
+  for (let attempt = 0; attempt < 4; attempt += 1) {
     ({ data, error } = await supabase
       .from('user_profiles')
-      .update({ ...legacyUpdates, updated_at: new Date().toISOString() })
+      .update({ ...compatibleUpdates, updated_at: new Date().toISOString() })
       .eq('id', profile.id)
       .select()
       .single());
-    if (!error) data = { ...data, structured_requirements };
+    if (!error) break;
+    if (isMissingParkingPreferencesColumn(error) && 'parking_preferences' in compatibleUpdates) {
+      locallyPreserved.parking_preferences = compatibleUpdates.parking_preferences;
+      delete compatibleUpdates.parking_preferences;
+      continue;
+    }
+    if (isMissingLifestylePreferencesColumn(error)) {
+      if ('lifestyle_preferences' in compatibleUpdates) {
+        locallyPreserved.lifestyle_preferences = compatibleUpdates.lifestyle_preferences;
+        delete compatibleUpdates.lifestyle_preferences;
+      }
+      if ('home_preferences' in compatibleUpdates) {
+        locallyPreserved.home_preferences = compatibleUpdates.home_preferences;
+        delete compatibleUpdates.home_preferences;
+      }
+      continue;
+    }
+    if (isMissingStructuredProfileColumn(error) && 'structured_requirements' in compatibleUpdates) {
+      locallyPreserved.structured_requirements = compatibleUpdates.structured_requirements;
+      delete compatibleUpdates.structured_requirements;
+      continue;
+    }
+    break;
   }
   if (error) throw new Error(error.message);
-  return data;
+  return { ...data, ...locallyPreserved };
 }
 
 async function persistProfilePatch(profile, patch) {
@@ -168,10 +218,12 @@ async function evaluateNext(comparison, properties, profile, state, { generateRe
   const result = adaptiveResultForAction(action, analysis);
   const observations = renderObservations(analysis);
   const openingMessages = firstTurn
-    ? renderFirstTurnMessages({
-      questionMessage: result.message,
+    ? await generateFirstTurnMessages({
+      result,
       observations,
-      propertyCount: properties.length,
+      properties,
+      profile,
+      analysis,
     })
     : null;
   const responseResult = firstTurn
@@ -186,7 +238,7 @@ async function evaluateNext(comparison, properties, profile, state, { generateRe
     const isRepeatedQuestion = state.current_question?.question_id === result.question_id;
     state = recordQuestionAsked(state, result);
     await saveDecisionState(comparison.id, state);
-    if (!isRepeatedQuestion) {
+    if (!isRepeatedQuestion || firstTurn) {
       for (const [index, message] of (openingMessages ?? [responseResult.message]).entries()) {
         const isLast = index === (openingMessages ?? [responseResult.message]).length - 1;
         await saveMessage(comparison.id, 'assistant', message, isLast ? responseResult.options : null);
@@ -230,10 +282,25 @@ export async function GET(request, { params }) {
   const [history, context] = await Promise.all([getHistory(comparisonId), loadContext(comparison)]);
   const legacyWizardMessage = history.find(isLegacyWizardSummary);
   const shouldMigrateLegacyProfile = !profileHasDecisionInputs(context.profile) && legacyWizardMessage;
-  const visibleHistory = history.filter((message) => (
+  const baseVisibleHistory = history.filter((message) => (
     !isLegacyWizardSummary(message)
     && !(legacyWizardMessage && isLegacyConversationStarter(message))
   ));
+  const canRefreshOpening = !baseVisibleHistory.some((message) => message.role === 'user');
+  const latestFreshGreetingIndex = canRefreshOpening
+    ? baseVisibleHistory.findLastIndex((message) => (
+      message.role === 'assistant'
+      && /^Hi, I(?:’|')m Rae\./.test(String(message.content ?? ''))
+      && !isStaleTemplateOpening(message)
+    ))
+    : -1;
+  const visibleHistory = !canRefreshOpening
+    ? baseVisibleHistory
+    : latestFreshGreetingIndex >= 0
+      ? baseVisibleHistory.slice(latestFreshGreetingIndex)
+      : baseVisibleHistory.some(isStaleTemplateOpening)
+        ? []
+        : baseVisibleHistory;
   return Response.json({
     history: visibleHistory,
     status: comparison.status,
@@ -251,9 +318,6 @@ export async function POST(request, { params }) {
   const { id: comparisonId } = await params;
   const comparison = await authorizeComparison(comparisonId);
   if (!comparison) return Response.json({ error: 'Not found' }, { status: 404 });
-  if ((comparison.mode ?? 'comparison') !== 'comparison') {
-    return Response.json({ error: 'The adaptive vertical slice currently supports comparison mode only.' }, { status: 400 });
-  }
 
   const body = await request.json().catch(() => ({}));
   let { properties, profile, state } = await loadContext(comparison);
@@ -279,6 +343,16 @@ export async function POST(request, { params }) {
           console.error('Could not structure optional budget context:', error);
         }
       }
+    }
+
+    if (body.savePriorities === true) {
+      await regenerateComparison(comparisonId);
+      return Response.json({
+        next_action: 'show_results',
+        auto_navigate: true,
+        ready_for_results: true,
+        profile: profileSummary(profile),
+      });
     }
 
     if (body.initialize === true) {
@@ -326,9 +400,30 @@ export async function POST(request, { params }) {
       await saveDecisionState(comparisonId, state);
       userMessageToSave = answerText;
     } else if (message) {
-      const interpretation = await interpretDecisionInput({ text: message, profile, question });
-      if (interpretation.needs_clarification) {
-        return Response.json({ error: interpretation.clarification_reason || 'That preference is still unclear.' }, { status: 422 });
+      const interpretation = await interpretDecisionInput({ text: message, profile, question, properties, state });
+      const isConversationOnly = interpretation.needs_clarification
+        || (!interpretation.answered_choice_id && interpretation.patch.operations.length === 0);
+      if (isConversationOnly) {
+        await saveMessage(comparisonId, 'user', message);
+        await saveMessage(comparisonId, 'assistant', interpretation.reply, question?.options ?? null);
+        const conversationalResult = question
+          ? { ...question, message: interpretation.reply }
+          : {
+            question_id: null,
+            message: interpretation.reply,
+            options: [],
+            readiness: state.readiness,
+            next_action: 'show_results',
+            done: true,
+          };
+        return Response.json({
+          ...conversationalResult,
+          decision_state: state,
+          observations: renderObservations(state),
+          profile: profileSummary(profile),
+          ready_for_results: !question,
+          auto_navigate: false,
+        });
       }
       const interpretedOption = interpretation.answered_choice_id && question
         ? question.options.find((candidate) => candidate.id === interpretation.answered_choice_id)
@@ -342,7 +437,7 @@ export async function POST(request, { params }) {
         }
         : interpretation.patch;
       profile = await persistProfilePatch(profile, combinedPatch);
-      acknowledgement = renderPatchAcknowledgement(combinedPatch);
+      acknowledgement = interpretation.reply || renderPatchAcknowledgement(combinedPatch);
       if (question && interpretedOption) {
         state = applyQuestionOption(state, question, interpretedOption, message);
         await saveDecisionState(comparisonId, state);
