@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import SelectDropdown from '@/components/SelectDropdown';
 import { labelForDimension } from '@/lib/priorityFit';
 
 const COMMUTE_MODES = ['walk', 'bike', 'drive', 'transit'];
@@ -149,17 +150,17 @@ export default function ExploreMode({ comparisonId, baseProfile, baseDims, onRes
             onChange={(e) => updateOverride('movein_budget', e.target.value ? Number(e.target.value) : null)}
           />
         </label>
-        <label className="text-sm">
-          Commute mode
-          <select
-            className="w-full border-2 border-ink bg-cream rounded-lg px-2.5 py-1.5 mt-0.5 text-sm focus:outline-none focus:border-signal"
-            defaultValue=""
-            onChange={(e) => updateOverride('commute_mode', e.target.value || undefined)}
-          >
-            <option value="">Keep current ({baseProfile?.commute_mode ?? 'unset'})</option>
-            {COMMUTE_MODES.map((m) => <option key={m} value={m}>{m}</option>)}
-          </select>
-        </label>
+        <div className="col-span-2">
+          <SelectDropdown
+            label="Commute mode"
+            value={overrides.commute_mode ?? ''}
+            onChange={(val) => updateOverride('commute_mode', val || undefined)}
+            options={[
+              { value: '', label: `Keep current (${baseProfile?.commute_mode ?? 'unset'})`, disabled: false },
+              ...COMMUTE_MODES.map((m) => ({ value: m, label: m })),
+            ]}
+          />
+        </div>
         <div className="flex gap-4 items-end">
           <label className="text-sm flex items-center gap-1.5">
             <input type="checkbox" defaultChecked={baseProfile?.has_pet}

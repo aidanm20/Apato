@@ -2,10 +2,24 @@ import { describe, expect, it } from 'vitest';
 import {
   computeAllCostLineItems,
   computeMonthlyCosts,
+  costLineItemsWithFallback,
   summarizeCosts,
 } from '@/lib/costEngine';
 
 describe('costEngine characterization', () => {
+  it('rebuilds missing cost rows from listing rent instead of presenting $0', () => {
+    const items = costLineItemsWithFallback(
+      { rent: 2950, missing_fields: ['utilities_included'] },
+      {},
+      [],
+    );
+    const summary = summarizeCosts(items);
+
+    expect(items).toContainEqual(expect.objectContaining({ label: 'Rent', amount_min: 2950 }));
+    expect(summary.monthlyMin).toBeGreaterThanOrEqual(2950);
+    expect(summary.monthlyMax).toBeGreaterThanOrEqual(2950);
+  });
+
   it('keeps unknown utilities unresolved and out of the numeric total', () => {
     const items = computeMonthlyCosts({ rent: 2750, missing_fields: ['utilities_included'] });
     const summary = summarizeCosts(items);
@@ -86,5 +100,29 @@ describe('costEngine characterization', () => {
     expect(items).toContainEqual(expect.objectContaining({
       label: 'Security deposit', amount_min: 2525, amount_max: 2525,
     }));
+  });
+
+  it('uses the renter share for affordability while preserving the full apartment cost', () => {
+    const items = [
+      { category: 'monthly', label: 'Rent', source: 'listed', amount_min: 3000, amount_max: 3000 },
+      { category: 'monthly', label: 'Electricity', source: 'estimated', amount_min: 100, amount_max: 100 },
+      { category: 'monthly', label: 'Renters insurance', source: 'estimated', amount_min: 20, amount_max: 20 },
+      { category: 'monthly', label: 'Parking', source: 'listed', amount_min: 200, amount_max: 200 },
+      { category: 'movein', label: "First month's rent", source: 'listed', amount_min: 3000, amount_max: 3000 },
+      { category: 'movein', label: 'Application fee', source: 'listed', amount_min: 50, amount_max: 50 },
+    ];
+    const summary = summarizeCosts(items, {
+      household: { split_method: 'equal', total_people: 2, user_share_percent: 50 },
+    });
+    expect(summary).toMatchObject({
+      monthlyMin: 1770,
+      monthlyMax: 1770,
+      totalMonthlyMin: 3320,
+      moveInMin: 1550,
+      totalMoveInMin: 3050,
+      hasCostShare: true,
+      sharePercent: 50,
+      totalPeople: 2,
+    });
   });
 });

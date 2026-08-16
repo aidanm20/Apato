@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { COMMUTE_MODES } from '@/lib/commuteModes';
+import { lifestyleSummaryItems } from '@/lib/lifestyleProfile';
 import IconBadge from '@/components/IconBadge';
 import RLButton from '@/components/RLButton';
 
@@ -79,6 +80,13 @@ export default function ProfileEditor({ profile, onSave, onKeepTalking, embedded
   // them collapsed by default so the review screen isn't 8 equal-weight
   // cards at once, unless there's already answered data worth showing.
   const [showMore, setShowMore] = useState(() => hasSecondaryData(profile));
+  const lifestyle = lifestyleSummaryItems(profile);
+  const lifestyleLabels = [
+    ...lifestyle.interests,
+    lifestyle.groceryHabit,
+    lifestyle.homeEnvironment,
+    ...lifestyle.cuisines.map((cuisine) => `${cuisine} food · bonus`),
+  ].filter(Boolean);
 
   function update(field, value) {
     setForm((f) => ({ ...f, [field]: value }));
@@ -164,6 +172,21 @@ export default function ProfileEditor({ profile, onSave, onKeepTalking, embedded
             ))}
           </select>
         </div>
+      </ProfileCard>
+
+      <ProfileCard icon="heart" color="coral" title="Daily life" className="sm:col-span-2" actionLabel="Used in Vibe Fit">
+        <p className="text-xs text-ink/60 mb-2">These choices decide which nearby places Rae checks around each listing.</p>
+        {lifestyleLabels.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {lifestyleLabels.map((label) => (
+              <span key={label} className="rounded-full bg-cream border border-ink/20 px-2.5 py-1 text-xs font-semibold text-ink/70">
+                {label}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-ink/60">No daily-life preferences saved.</p>
+        )}
       </ProfileCard>
 
       <ProfileCard icon="match" color="iris" title="What matters most" className="sm:col-span-2">
@@ -295,13 +318,13 @@ export default function ProfileEditor({ profile, onSave, onKeepTalking, embedded
   );
 }
 
-function ProfileCard({ icon, color, title, children, className = '' }) {
+function ProfileCard({ icon, color, title, children, className = '', actionLabel = 'Edit' }) {
   return (
     <div className={`bg-cream-raised border-2 border-ink rounded-2xl p-4 ${className}`}>
       <div className="flex items-center gap-2.5 mb-3">
         <IconBadge icon={icon} color={color} size={30} />
         <p className="font-display font-bold text-sm">{title}</p>
-        <span className="ml-auto text-[10px] font-bold uppercase tracking-wide text-ink/40">Edit</span>
+        <span className="ml-auto text-[10px] font-bold uppercase tracking-wide text-ink/40">{actionLabel}</span>
       </div>
       {children}
     </div>

@@ -2,7 +2,12 @@ import { supabase } from '@/lib/supabase';
 import { authorizeComparison } from '@/lib/authorizeComparison';
 import { askClaudeJSON } from '@/lib/anthropic';
 import { EXTRACTION_SYSTEM } from '@/lib/prompts';
-import { missingListingFields, reconcileListingExtraction } from '@/lib/listingSemantics';
+import {
+  missingListingFields,
+  reconcileListingExtraction,
+  referencesMissingOptionalColumn,
+  stripUnsupportedOptionalListingFields,
+} from '@/lib/listingSemantics';
 
 const TYPED_FIELDS = [
   'address', 'rent', 'rent_is_estimate', 'sqft', 'beds', 'baths', 'property_type',
@@ -79,13 +84,23 @@ export async function POST(request, { params }) {
   }
   updates.missing_fields = missingListingFields(TYPED_FIELDS, resolved);
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('comparison_properties')
     .update(updates)
     .eq('id', propertyId)
     .eq('comparison_id', comparisonId)
     .select()
     .single();
+
+  if (error && referencesMissingOptionalColumn(error)) {
+    ({ data, error } = await supabase
+      .from('comparison_properties')
+      .update(stripUnsupportedOptionalListingFields(updates))
+      .eq('id', propertyId)
+      .eq('comparison_id', comparisonId)
+      .select()
+      .single());
+  }
 
   if (error) {
     return Response.json({ error: error.message }, { status: 500 });

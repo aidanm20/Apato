@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { extractListingSemantics, reconcileListingExtraction } from '@/lib/listingSemantics';
+import {
+  extractListingSemantics,
+  reconcileListingExtraction,
+  stripUnsupportedOptionalListingFields,
+} from '@/lib/listingSemantics';
 
 const listingText = `
 $2,525/mo
@@ -67,5 +71,20 @@ describe('listing extraction semantics', () => {
     });
 
     expect(result.utilities_included).toEqual({ electricity: false, gas: false });
+  });
+
+  it('removes optional semantic fields when the schema cache does not include them', () => {
+    const updates = {
+      rent: 2525,
+      application_fee_basis: 'per_applicant',
+      required_fees_status: 'unconfirmed',
+      available_date: '2026-08-31',
+      raw_extracted: { ok: true },
+    };
+
+    expect(stripUnsupportedOptionalListingFields(updates)).toEqual({
+      rent: 2525,
+      raw_extracted: { ok: true },
+    });
   });
 });

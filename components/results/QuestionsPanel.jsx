@@ -5,7 +5,7 @@ import { useState } from 'react';
 // Per-property question row and add-question affordance. Rendered by
 // OpenQuestions, the page-level "before applying, confirm" section, grouped
 // by property.
-export function QuestionRow({ comparisonId, question, onAnswered }) {
+export function QuestionRow({ comparisonId, question, title, onAnswered }) {
   const [answering, setAnswering] = useState(false);
   const [answerText, setAnswerText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -45,12 +45,13 @@ export function QuestionRow({ comparisonId, question, onAnswered }) {
 
   return (
     <div className="text-sm py-2 border-b-2 border-ink/15 last:border-b-0">
+      {title && <p className="text-[11px] font-bold uppercase tracking-wide text-ink/50 mb-0.5">{title}</p>}
       <div className="flex items-start justify-between gap-2">
         <p>{question.question_text}</p>
         <div className="flex gap-2 flex-shrink-0">
-          <button onClick={handleCopy} className="text-xs font-semibold text-ink/60 hover:underline">Copy</button>
+          <button onClick={handleCopy} className="text-xs font-semibold text-ink/60 hover:underline">Copy question</button>
           <button onClick={() => setAnswering((a) => !a)} className="text-xs font-semibold text-ink/60 hover:underline">
-            {answering ? 'Cancel' : 'Answer'}
+            {answering ? 'Cancel' : 'I got an answer'}
           </button>
         </div>
       </div>

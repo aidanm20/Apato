@@ -8,8 +8,8 @@ import { furthestStepIndex } from '@/lib/steps';
 import { PROPERTY_COLOR } from '@/lib/chartColors';
 
 const STATUS_CTA = {
-  draft: { href: (id) => `/compare/${id}/chat`, label: 'Set priorities' },
-  conversation: { href: (id) => `/compare/${id}/chat`, label: 'Keep setting priorities' },
+  draft: { href: (id) => `/compare/${id}/priorities`, label: 'Set priorities' },
+  conversation: { href: (id) => `/compare/${id}/priorities`, label: 'Keep setting priorities' },
   profile_confirmed: { href: (id) => `/compare/${id}/results`, label: 'View Results' },
   generated: { href: (id) => `/compare/${id}/results`, label: 'View Results' },
 };
@@ -43,7 +43,7 @@ export default async function ComparisonOverviewPage({ params }) {
       <Blob top="20%" left="6%" color="coral" size={190} shape={2} opacity={0.28} />
       <Blob top="65%" left="80%" color="iris" size={210} shape={3} opacity={0.25} />
       <div className="relative px-6 py-10 max-w-3xl mx-auto">
-      <StepNav comparisonId={id} currentIndex={0} furthestIndex={furthestStepIndex(comparison.status)} />
+      <StepNav comparisonId={id} currentIndex={0} furthestIndex={furthestStepIndex(comparison.status)} prioritiesComplete={['profile_confirmed', 'generated'].includes(comparison.status)} />
       <div className="flex items-start justify-between gap-4 flex-wrap mb-1">
         <h1 className="font-display font-extrabold text-2xl">{isSingle ? 'Listing added' : 'Listings added'}</h1>
       </div>

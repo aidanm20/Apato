@@ -230,7 +230,7 @@ describe('comparison decision vertical slice', () => {
     });
 
     expect(messages[0]).toBe('Hi, I’m Rae. Let me take a look at your listings and priorities.');
-    expect(messages[1]).toContain('Live music—nice.');
+    expect(messages[1]).toContain('Live music & culture—got it.');
     expect(messages[1]).toContain('I have one quick question before we compare them.');
   });
 

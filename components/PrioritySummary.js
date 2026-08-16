@@ -76,8 +76,9 @@ export function rowsFromProfile(profile) {
   }
   const lifestyle = lifestyleSummaryItems(profile);
   if (lifestyle.interests.length) add('Close to home', lifestyle.interests.join(', '));
-  if (lifestyle.cuisines.length) add('Food nearby', lifestyle.cuisines.join(', '));
   if (lifestyle.groceryHabit) add('Groceries', lifestyle.groceryHabit);
+  if (lifestyle.homeEnvironment) add('At home', lifestyle.homeEnvironment);
+  if (lifestyle.cuisines.length) add('Food bonus', lifestyle.cuisines.join(', '));
 
   return [...rows.values()];
 }

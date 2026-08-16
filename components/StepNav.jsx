@@ -1,13 +1,14 @@
 import Link from 'next/link';
 import { STEPS } from '@/lib/steps';
 
-export default function StepNav({ comparisonId, currentIndex, furthestIndex }) {
+export default function StepNav({ comparisonId, currentIndex, furthestIndex, prioritiesComplete = false }) {
   return (
     <nav aria-label="Rental Case progress" className="mb-6 overflow-x-auto">
       <ol className="flex items-center justify-center gap-2 min-w-max mx-auto px-1">
         {STEPS.map((step, i) => {
           const reachable = i <= furthestIndex;
           const isCurrent = i === currentIndex;
+          const label = step.key === 'priorities' && prioritiesComplete ? step.completedLabel : step.label;
           const content = (
             <span
               aria-current={isCurrent ? 'step' : undefined}
@@ -19,7 +20,7 @@ export default function StepNav({ comparisonId, currentIndex, furthestIndex }) {
                   : 'border-ink/15 text-ink/25'
               }`}
             >
-              {i + 1}. {step.label}
+              {i + 1}. {label}
             </span>
           );
           return (

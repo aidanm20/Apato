@@ -10,8 +10,8 @@ describe('rental case flow', () => {
     ]);
   });
 
-  it('opens saved priority answers when returning from results', () => {
-    expect(STEPS[1].path('case-123')).toBe('/compare/case-123/chat?edit=priorities');
+  it('opens the priority overview when returning from results', () => {
+    expect(STEPS[1].path('case-123')).toBe('/compare/case-123/priorities');
   });
 
   it('only exposes results after a result-ready status', () => {

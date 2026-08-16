@@ -11,7 +11,12 @@ import { normalizeZillowDetail } from '@/lib/zillowMapping';
 import { askClaudeJSON } from '@/lib/anthropic';
 import { SCRAPE_SYSTEM } from '@/lib/prompts';
 import { LISTING_EXTRACTABLE_FACT_KEYS } from '@/lib/requirementVerification';
-import { missingListingFields, reconcileListingExtraction } from '@/lib/listingSemantics';
+import {
+  missingListingFields,
+  reconcileListingExtraction,
+  referencesMissingOptionalColumn,
+  stripUnsupportedOptionalListingFields,
+} from '@/lib/listingSemantics';
 
 // Apify sync runs typically take 15-40s (see lib/apify.js). Raise the
 // function's allowed execution time well above that — requires a Vercel plan
@@ -200,13 +205,23 @@ export async function POST(request, { params }) {
     updates.fact_states = { ...(existing?.fact_states ?? {}), ...factUpdates };
   }
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('comparison_properties')
     .update(updates)
     .eq('id', propertyId)
     .eq('comparison_id', comparisonId)
     .select()
     .single();
+
+  if (error && referencesMissingOptionalColumn(error)) {
+    ({ data, error } = await supabase
+      .from('comparison_properties')
+      .update(stripUnsupportedOptionalListingFields(updates))
+      .eq('id', propertyId)
+      .eq('comparison_id', comparisonId)
+      .select()
+      .single());
+  }
 
   if (error) {
     return Response.json({ error: error.message }, { status: 500 });

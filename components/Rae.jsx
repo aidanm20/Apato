@@ -1,3 +1,7 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+
 const EXPRESSIONS = {
   default: {
     mouth: 'M45 78 C50 83 58 84 64 77 C66 75 69 77 67 80 C61 88 49 88 42 82 C40 80 42 77 45 78 Z',
@@ -33,16 +37,86 @@ export default function Rae({
   size = 64,
   expression = 'default',
   className = '',
+  followPointer = false,
+  mirrored = false,
 }) {
   const face = EXPRESSIONS[expression] ?? EXPRESSIONS.default;
+  const svgRef = useRef(null);
+  const [gaze, setGaze] = useState({ x: 0, y: 0 });
+
+  useEffect(() => {
+    if (!followPointer) return undefined;
+
+    const canTrack = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!canTrack || reduceMotion) return undefined;
+
+    let frameId = null;
+    let pointer = null;
+
+    const updateGaze = () => {
+      frameId = null;
+      const svg = svgRef.current;
+      if (!svg || !pointer) return;
+
+      const bounds = svg.getBoundingClientRect();
+      const deltaX = pointer.x - (bounds.left + bounds.width / 2);
+      const deltaY = pointer.y - (bounds.top + bounds.height / 2);
+      const distance = Math.hypot(deltaX, deltaY);
+      if (distance === 0) {
+        setGaze({ x: 0, y: 0 });
+        return;
+      }
+
+      const strength = Math.min(distance / 150, 1);
+      const nextX = Number(((deltaX / distance) * 2.4 * strength).toFixed(2));
+      const nextY = Number(((deltaY / distance) * 1.7 * strength).toFixed(2));
+
+      setGaze((current) => (
+        current.x === nextX && current.y === nextY
+          ? current
+          : { x: nextX, y: nextY }
+      ));
+    };
+
+    const handlePointerMove = (event) => {
+      pointer = { x: event.clientX, y: event.clientY };
+      if (frameId === null) frameId = window.requestAnimationFrame(updateGaze);
+    };
+
+    const resetGaze = () => {
+      pointer = null;
+      if (frameId !== null) window.cancelAnimationFrame(frameId);
+      frameId = null;
+      setGaze({ x: 0, y: 0 });
+    };
+
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    window.addEventListener('blur', resetGaze);
+    document.documentElement.addEventListener('mouseleave', resetGaze);
+
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('blur', resetGaze);
+      document.documentElement.removeEventListener('mouseleave', resetGaze);
+      if (frameId !== null) window.cancelAnimationFrame(frameId);
+    };
+  }, [followPointer]);
+
+  // The whole mascot is flipped below, so compensate the live gaze to keep
+  // the pupils following the cursor in screen space.
+  const pupilShiftX = face.pupilShiftX + (mirrored ? -gaze.x : gaze.x);
+  const pupilShiftY = face.pupilShiftY + gaze.y;
 
   return (
     <svg
+      ref={svgRef}
       width={size}
       height={size}
       viewBox="0 0 100 120"
       fill="none"
       className={className}
+      style={mirrored ? { transform: 'scaleX(-1)' } : undefined}
       role="img"
       aria-label={`Rae mascot, ${expression} expression`}
     >
@@ -86,7 +160,7 @@ export default function Rae({
               rx="6.2"
               ry="8.1"
               fill="var(--color-rae-face, #0B0B0D)"
-              transform={`translate(${face.pupilShiftX} ${face.pupilShiftY})`}
+              transform={`translate(${pupilShiftX} ${pupilShiftY})`}
             />
             <path
               d={face.leftBrow}
@@ -114,7 +188,7 @@ export default function Rae({
               rx="6.2"
               ry="8.1"
               fill="var(--color-rae-face, #0B0B0D)"
-              transform={`translate(${face.pupilShiftX} ${face.pupilShiftY})`}
+              transform={`translate(${pupilShiftX} ${pupilShiftY})`}
             />
             <path
               d={face.rightBrow}

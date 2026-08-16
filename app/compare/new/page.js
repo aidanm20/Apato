@@ -10,6 +10,7 @@ import RaeSays from '@/components/RaeSays';
 import RLButton from '@/components/RLButton';
 import Blob from '@/components/Blob';
 import IconBadge from '@/components/IconBadge';
+import { HandDrawnUnderline } from '@/components/VisualPrimitives';
 import { furthestStepIndex } from '@/lib/steps';
 
 const TASK_CHOICES = [
@@ -84,7 +85,7 @@ function TaskChoiceScreen() {
           <RaeSays>Let&rsquo;s start where you are.</RaeSays>
         </div>
         <h1 className="font-display font-extrabold text-3xl md:text-4xl mb-8">
-          What are you here to <span className="rl-underline">do?</span>
+          What are you here to <HandDrawnUnderline variant={1}>do?</HandDrawnUnderline>
         </h1>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
@@ -256,7 +257,7 @@ function ImportFlow({ mode, existingId }) {
       )}
 
       <div className="flex items-center gap-4">
-        <RLButton disabled={!canContinue} onClick={() => router.push(`/compare/${comparisonId}/chat`)}>
+        <RLButton disabled={!canContinue} onClick={() => router.push(`/compare/${comparisonId}/priorities`)}>
           Continue
         </RLButton>
         <p className="text-sm text-ink/60">

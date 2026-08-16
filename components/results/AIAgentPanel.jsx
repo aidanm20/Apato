@@ -6,9 +6,9 @@ import RLButton from '@/components/RLButton';
 import IconBadge from '@/components/IconBadge';
 
 const SUGGESTIONS = [
-  'Why is one property ranked above the others?',
-  'Which data is confirmed and which is estimated?',
-  'Summarize the results in 30 seconds.',
+  'Why is the top match ranked higher?',
+  'What am I still missing?',
+  'Give me the 30-second version.',
 ];
 
 export default function AIAgentPanel({ comparisonId }) {
@@ -42,14 +42,12 @@ export default function AIAgentPanel({ comparisonId }) {
   }
 
   return (
-    <section className="bg-cream-raised border-2 border-ink rounded-2xl p-5">
-      <div className="flex items-center gap-2.5 mb-1">
-        <IconBadge icon="match" color="signal" size={30} />
-        <h2 className="font-display font-bold text-lg">Ask About This Comparison</h2>
+    <section className="relative mt-4 bg-cream-raised border-2 border-ink rounded-2xl px-5 pb-5 pt-5">
+      <IconBadge icon="match" color="signal" size={58} sticker className="absolute -top-4 left-5 rotate-3" />
+      <div className="flex items-center min-h-8 pl-16 mb-1">
+        <h2 className="font-display font-bold text-xl">Ask Rae</h2>
       </div>
-      <p className="text-sm text-ink/60 mb-3">
-        Grounded in your actual data — it will tell you what&rsquo;s confirmed vs. estimated, and won&rsquo;t invent facts.
-      </p>
+      <p className="text-sm text-ink/60 mb-3">Ask anything about this comparison.</p>
 
       {messages.length === 0 && (
         <div className="flex flex-wrap gap-2 mb-3">
@@ -73,7 +71,7 @@ export default function AIAgentPanel({ comparisonId }) {
       <div className="flex gap-2">
         <input
           className="flex-1 border-2 border-ink bg-cream-raised rounded-full px-4 py-2 text-sm focus:outline-none focus:border-signal"
-          placeholder="Ask a question about this comparison..."
+          placeholder="Ask Rae about these listings..."
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && send(input)}

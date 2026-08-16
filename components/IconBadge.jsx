@@ -72,11 +72,11 @@ const ICONS = {
   },
 };
 
-export default function IconBadge({ icon = 'home', color = 'zest', size = 34 }) {
+export default function IconBadge({ icon = 'home', color = 'zest', size = 34, sticker = false, className = '' }) {
   const def = ICONS[icon] ?? ICONS.home;
   return (
     <span
-      className="inline-flex items-center justify-center rounded-full shrink-0"
+      className={`inline-flex items-center justify-center rounded-full shrink-0 ${sticker ? 'border-4 border-white shadow-[0_4px_10px_rgba(21,22,27,0.24)]' : ''} ${className}`}
       style={{ width: size, height: size, background: COLOR[color] }}
     >
       <svg
