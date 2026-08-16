@@ -5,6 +5,7 @@ import MustHaves from './MustHaves';
 import DecisionStatus from './DecisionStatus';
 import { labelForDimension } from '@/lib/priorityFit';
 import { PROPERTY_COLOR } from '@/lib/chartColors';
+import { propertyLabel } from '@/lib/propertyLabel';
 
 const CONFIDENCE_LABEL = { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' };
 
@@ -53,7 +54,20 @@ export default function PropertyCard({
             >
               {optionLetter}
             </span>
-            <p className="font-display font-bold text-ink truncate">{property.address ?? 'Property'}</p>
+            {property.source_url ? (
+              <a
+                href={property.source_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="font-display font-bold text-ink truncate hover:text-signal hover:underline"
+                title="View original listing"
+              >
+                {propertyLabel(property, 'Property')}
+              </a>
+            ) : (
+              <p className="font-display font-bold text-ink truncate">{propertyLabel(property, 'Property')}</p>
+            )}
           </div>
           <DecisionStatus
             comparisonId={comparisonId}
@@ -114,7 +128,7 @@ export default function PropertyCard({
                 <img
                   key={i}
                   src={url}
-                  alt={`${property.address ?? 'Property'} photo ${i + 1}`}
+                  alt={`${propertyLabel(property, 'Property')} photo ${i + 1}`}
                   className="h-24 w-32 object-cover rounded-xl border-2 border-ink shrink-0 bg-cream"
                 />
               ))}

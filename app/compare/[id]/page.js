@@ -6,6 +6,7 @@ import RLButton from '@/components/RLButton';
 import Blob from '@/components/Blob';
 import { furthestStepIndex } from '@/lib/steps';
 import { PROPERTY_COLOR } from '@/lib/chartColors';
+import { propertyLabel } from '@/lib/propertyLabel';
 
 const STATUS_CTA = {
   draft: { href: (id) => `/compare/${id}/chat`, label: 'Start the Conversation' },
@@ -82,7 +83,7 @@ export default async function ComparisonOverviewPage({ params }) {
                 >
                   {String.fromCharCode(65 + i)}
                 </span>
-                <p className="font-bold truncate">{p.address ?? 'No address yet'}</p>
+                <p className="font-bold truncate">{propertyLabel(p, 'No address yet')}</p>
               </div>
               <p className="text-sm text-ink/70">
                 {p.rent ? `$${p.rent.toLocaleString()}/mo` : 'Rent unknown'}

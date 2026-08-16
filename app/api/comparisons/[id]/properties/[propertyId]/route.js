@@ -2,7 +2,7 @@ import { supabase } from '@/lib/supabase';
 import { authorizeComparison } from '@/lib/authorizeComparison';
 
 const EDITABLE_FIELDS = [
-  'address', 'lat', 'lng', 'rent', 'rent_is_estimate', 'sqft', 'beds', 'baths',
+  'nickname', 'address', 'lat', 'lng', 'rent', 'rent_is_estimate', 'sqft', 'beds', 'baths',
   'property_type', 'pet_policy', 'parking_info', 'utilities_included',
   'utility_cost_overrides',
   'deposit_amount', 'broker_fee', 'application_fee', 'other_movein_fees',

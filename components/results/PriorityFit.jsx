@@ -22,8 +22,9 @@ export default function PriorityFit({ properties, scoresByPropertyId }) {
   // Short label for chart axes/legend/tooltip — a full street address
   // ("Fairfield Riverpark At Astoria, 18 Ditmars Blvd #1B-1Ba, Astoria, NY
   // 11105") is far too long for Recharts' legend row and collides with the
-  // polar angle-axis labels beneath it.
-  const shortLabel = (p, i) => p.address?.split(',')[0] ?? `Property ${i + 1}`;
+  // polar angle-axis labels beneath it. A nickname is already short, so it's
+  // used as-is; an address falls back to just its first segment.
+  const shortLabel = (p, i) => p.nickname?.trim() || p.address?.split(',')[0] || `Property ${i + 1}`;
 
   const radarData = dimensionKeys.map((key) => {
     const row = { dimension: labelForDimension(key, scoresByPropertyId[properties[0]?.id]?.dimension_scores ?? {}) };

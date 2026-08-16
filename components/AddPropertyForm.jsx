@@ -13,6 +13,7 @@ export default function AddPropertyForm({ comparisonId, onAdded }) {
   const [tab, setTab] = useState('link');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [nickname, setNickname] = useState('');
 
   // link tab state
   const [sourceUrl, setSourceUrl] = useState('');
@@ -45,6 +46,7 @@ export default function AddPropertyForm({ comparisonId, onAdded }) {
     setLinkPropertyId(null);
     setNeedsManualPaste(false);
     setLinkNotice('');
+    setNickname('');
   }
 
   async function handleLinkSubmit() {
@@ -56,7 +58,7 @@ export default function AddPropertyForm({ comparisonId, onAdded }) {
         const createRes = await fetch(`/api/comparisons/${comparisonId}/properties`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ source: 'link', sourceUrl }),
+          body: JSON.stringify({ source: 'link', sourceUrl, nickname: nickname.trim() || undefined }),
         });
         const created = await createRes.json();
         if (!createRes.ok) throw new Error(created.error);
@@ -113,12 +115,17 @@ export default function AddPropertyForm({ comparisonId, onAdded }) {
       const res = await fetch(`/api/comparisons/${comparisonId}/properties`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ source: 'tracked_listing', trackedListingId: selectedTrackedId }),
+        body: JSON.stringify({
+          source: 'tracked_listing',
+          trackedListingId: selectedTrackedId,
+          nickname: nickname.trim() || undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       onAdded(data.property);
       setSelectedTrackedId('');
+      setNickname('');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -138,6 +145,7 @@ export default function AddPropertyForm({ comparisonId, onAdded }) {
           address: manualAddress || null,
           rent: manualRent ? Number(manualRent) : null,
           image_urls: manualImageUrl.trim() ? [manualImageUrl.trim()] : [],
+          nickname: nickname.trim() || undefined,
         }),
       });
       const data = await res.json();
@@ -146,6 +154,7 @@ export default function AddPropertyForm({ comparisonId, onAdded }) {
       setManualAddress('');
       setManualRent('');
       setManualImageUrl('');
+      setNickname('');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -172,6 +181,13 @@ export default function AddPropertyForm({ comparisonId, onAdded }) {
           </button>
         ))}
       </div>
+
+      <input
+        className={`${fieldClass()} mb-4`}
+        placeholder="Set nickname (optional)"
+        value={nickname}
+        onChange={(e) => setNickname(e.target.value)}
+      />
 
       {tab === 'link' && (
         <div className="space-y-3">

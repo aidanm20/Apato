@@ -6,6 +6,7 @@ import CostLegend from './CostLegend';
 import UtilityEditor from './UtilityEditor';
 import IconBadge from '@/components/IconBadge';
 import { PROPERTY_COLOR } from '@/lib/chartColors';
+import { propertyLabel } from '@/lib/propertyLabel';
 
 // Always-visible, comparison-wide monthly cost chart — rent, utilities, and
 // every other recurring line item bundled into one bar per property (see
@@ -34,7 +35,7 @@ export default function CostComparison({ comparisonId, properties, costLineItems
                   style={{ backgroundColor: PROPERTY_COLOR[i % PROPERTY_COLOR.length] }}
                   aria-hidden="true"
                 />
-                <span className="truncate">{property.address ?? `Property ${i + 1}`}</span>
+                <span className="truncate">{propertyLabel(property, `Property ${i + 1}`)}</span>
               </p>
               <button
                 onClick={() => setEditingId(editingId === property.id ? null : property.id)}

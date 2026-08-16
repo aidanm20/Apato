@@ -7,7 +7,7 @@ import {
   ScraperTimeoutError,
   ScraperHttpError,
 } from '@/lib/apify';
-import { normalizeZillowDetail } from '@/lib/zillowMapping';
+import { normalizeZillowDetail, extractLabeledFactsText } from '@/lib/zillowMapping';
 import { askClaudeJSON } from '@/lib/anthropic';
 import { SCRAPE_SYSTEM } from '@/lib/prompts';
 
@@ -45,8 +45,13 @@ function buildExtractionText(description, rawItem) {
       ? rawItem.specialOffers.map((o) => o?.description).filter(Boolean)
       : []),
     rawItem?.buildingAttributes?.leaseLengths,
+    // "at a glance" fact cards ("Deposit & fees", "One-time fees", "Laundry",
+    // "Parking") — free text with no fixed format, so we hand it to Claude
+    // rather than regex-parsing it ourselves.
+    ...(rawItem ? extractLabeledFactsText(rawItem) : []),
   ].filter(Boolean);
-  return extras.length > 0 ? `${description}\n\n${extras.join('\n')}` : description;
+  const base = description || '';
+  return extras.length > 0 ? `${base}\n\n${extras.join('\n')}`.trim() : base;
 }
 
 // Converts the loose prose-extraction reply for elevator/laundry into the
@@ -91,9 +96,20 @@ Omit any field not stated in the text — never guess.`;
     return await askClaudeJSON({
       system: SCRAPE_SYSTEM,
       prompt,
-      maxTokens: 450,
+      // Covers up to 8 fields at once (deposit/broker/application fee,
+      // other_movein_fees object, pet_policy/parking_info prose,
+      // lease_term_months, elevator, laundry) — 450 was tight enough that a
+      // verbose pet_policy/parking_info value could truncate the JSON and
+      // silently drop every other field in the same response.
+      maxTokens: 700,
     });
-  } catch {
+  } catch (err) {
+    // Was previously a bare `return {}` — a truncated/malformed JSON reply
+    // here used to silently blank out deposit/broker/application fee and
+    // lease-term-months together with no trace, making it look like the
+    // listing just didn't state them. Log so a real failure is at least
+    // diagnosable instead of indistinguishable from "not in the listing".
+    console.error('[scrape] description extraction pass failed:', err.message);
     return {};
   }
 }
@@ -146,7 +162,12 @@ export async function POST(request, { params }) {
     // a JSON shape zillowMapping.js doesn't recognize (Zillow/actor changed).
     console.warn(`[scrape] listing for ${sourceUrl} mapped to only ${populatedFieldCount}/${TYPED_FIELDS.length} fields — possible actor output shape drift. raw keys: ${Object.keys(rawItem).join(', ')}`);
   }
-  const proseUpdates = mapped.description
+  // Run the Claude pass even without a description — a listing can still
+  // have useful free text in atAGlanceFacts/specialOffers (fed in via
+  // buildExtractionText) with no `description` field set at all.
+  const hasExtractionText = mapped.description || extractLabeledFactsText(rawItem).length > 0
+    || rawItem.buildingAttributes?.leaseLengths || rawItem.specialOffers?.length > 0;
+  const proseUpdates = hasExtractionText
     ? await extractFromDescription(mapped.description, mapped, rawItem)
     : {};
 

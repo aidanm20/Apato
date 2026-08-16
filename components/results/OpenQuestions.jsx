@@ -1,6 +1,7 @@
 import { QuestionRow, AddQuestion } from './QuestionsPanel';
 import IconBadge from '@/components/IconBadge';
 import { PROPERTY_COLOR } from '@/lib/chartColors';
+import { propertyLabel } from '@/lib/propertyLabel';
 
 // Comparison-wide "before applying, confirm" section: every property's open
 // questions in one place, grouped by property, instead of buried in each
@@ -29,7 +30,7 @@ export default function OpenQuestions({ comparisonId, properties, questionsByPro
                   style={{ backgroundColor: PROPERTY_COLOR[i % PROPERTY_COLOR.length] }}
                   aria-hidden="true"
                 />
-                <span className="truncate">{property.address ?? `Property ${i + 1}`}</span>
+                <span className="truncate">{propertyLabel(property, `Property ${i + 1}`)}</span>
               </p>
               {questionList.length === 0 && <p className="text-sm text-ink/60">No open questions.</p>}
               {questionList.map((q) => (

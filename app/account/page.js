@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import RLButton from '@/components/RLButton';
 import Blob from '@/components/Blob';
+import { propertyLabel } from '@/lib/propertyLabel';
 
 const STATUS_LABEL = {
   contact_first: 'Contact First',
@@ -40,7 +41,7 @@ function ComparisonCard({ comparison, isMostRecent }) {
       <div className="space-y-1 mb-3">
         {comparison.comparison_properties.map((p) => (
           <div key={p.id} className="flex items-center justify-between text-sm">
-            <span className="truncate">{p.address ?? 'Property (address pending)'}</span>
+            <span className="truncate">{propertyLabel(p, 'Property (address pending)')}</span>
             <span className="flex items-center gap-2 flex-shrink-0">
               {p.openQuestionCount > 0 && (
                 <span className="text-ink text-xs font-semibold">{p.openQuestionCount} open question{p.openQuestionCount === 1 ? '' : 's'}</span>

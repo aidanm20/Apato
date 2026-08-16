@@ -46,6 +46,9 @@ export async function POST(request, { params }) {
   }
 
   let row = { comparison_id: comparisonId, position, source };
+  if (typeof body.nickname === 'string' && body.nickname.trim()) {
+    row.nickname = body.nickname.trim();
+  }
 
   if (source === 'link') {
     if (!body.sourceUrl && !body.rawText) {

@@ -20,7 +20,7 @@ export async function GET() {
   // anonymous visitors only see what's tied to this browser's session cookie.
   let query = supabase
     .from('comparisons')
-    .select('*, comparison_properties(id, address, rent)')
+    .select('*, comparison_properties(id, nickname, address, rent)')
     .order('updated_at', { ascending: false });
 
   query = user

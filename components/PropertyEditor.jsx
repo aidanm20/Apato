@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { PROPERTY_COLOR } from '@/lib/chartColors';
 import RLButton from '@/components/RLButton';
+import { propertyLabel } from '@/lib/propertyLabel';
 
 const UTILITY_KEYS = ['heat', 'hot_water', 'electricity', 'gas', 'water', 'internet'];
 const MORE_DETAILS_FIELDS = [
@@ -12,6 +13,7 @@ const MORE_DETAILS_FIELDS = [
 
 function toFormState(property) {
   return {
+    nickname: property.nickname ?? '',
     address: property.address ?? '',
     rent: property.rent ?? '',
     rent_is_estimate: !!property.rent_is_estimate,
@@ -73,6 +75,7 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
   async function handleConfirm() {
     setSaving(true);
     const payload = {
+      nickname: form.nickname.trim() || null,
       address: form.address || null,
       rent: toNumberOrNull(form.rent),
       rent_is_estimate: form.rent_is_estimate,
@@ -104,7 +107,7 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
       },
     };
     payload.missing_fields = Object.entries(payload)
-      .filter(([k, v]) => !['utilities_included', 'image_urls'].includes(k) && (v === null || v === ''))
+      .filter(([k, v]) => !['nickname', 'utilities_included', 'image_urls'].includes(k) && (v === null || v === ''))
       .map(([k]) => k);
     payload.user_confirmed = true;
 
@@ -120,10 +123,17 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
           property.user_confirmed ? 'bg-moss/15' : 'border-b-2 border-ink'
         }`}
       >
-        <button
-          type="button"
+        <div
+          role="button"
+          tabIndex={0}
           onClick={() => property.user_confirmed && setExpanded((v) => !v)}
-          className={`flex items-center gap-2.5 min-w-0 text-left ${property.user_confirmed ? 'cursor-pointer' : 'cursor-default'}`}
+          onKeyDown={(e) => {
+            if ((e.key === 'Enter' || e.key === ' ') && property.user_confirmed) {
+              e.preventDefault();
+              setExpanded((v) => !v);
+            }
+          }}
+          className={`flex items-center gap-2.5 min-w-0 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-signal rounded-lg ${property.user_confirmed ? 'cursor-pointer' : 'cursor-default'}`}
         >
           <span
             className="shrink-0 w-6 h-6 rounded-full text-white text-xs font-bold flex items-center justify-center border-2 border-ink"
@@ -142,12 +152,25 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
             </p>
             {property.user_confirmed && !expanded && (
               <span className="block text-xs text-ink/60 truncate">
-                {form.address || 'No address'}
+                {property.source_url ? (
+                  <a
+                    href={property.source_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="hover:text-signal hover:underline"
+                    title="View original listing"
+                  >
+                    {propertyLabel({ nickname: form.nickname, address: form.address }, 'No address')}
+                  </a>
+                ) : (
+                  propertyLabel({ nickname: form.nickname, address: form.address }, 'No address')
+                )}
                 {form.rent ? ` · $${Number(form.rent).toLocaleString()}/mo` : ''}
               </span>
             )}
           </span>
-        </button>
+        </div>
         <div className="flex items-center gap-3 shrink-0">
           {property.user_confirmed && (
             <button
@@ -177,7 +200,7 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
                 <img
                   key={i}
                   src={url}
-                  alt={`${form.address || 'Property'} photo ${i + 1}`}
+                  alt={`${propertyLabel({ nickname: form.nickname, address: form.address }, 'Property')} photo ${i + 1}`}
                   className="h-24 w-32 object-cover rounded-xl border-2 border-ink shrink-0 bg-cream"
                 />
               ))}
@@ -190,7 +213,26 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
 
           <div className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
             <label className="col-span-2">
-              <span className="block text-xs text-ink/60 mb-0.5">Address</span>
+              <span className="block text-xs text-ink/60 mb-0.5">Nickname (optional)</span>
+              <input className={inputClass(false)} value={form.nickname}
+                onChange={(e) => update('nickname', e.target.value)}
+                placeholder="Set nickname (optional)" />
+            </label>
+
+            <label className="col-span-2">
+              <span className="flex items-center justify-between mb-0.5">
+                <span className="text-xs text-ink/60">Address</span>
+                {property.source_url && (
+                  <a
+                    href={property.source_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-semibold text-signal hover:underline"
+                  >
+                    View original listing ↗
+                  </a>
+                )}
+              </span>
               <input className={inputClass(isMissing('address'))} value={form.address}
                 onChange={(e) => update('address', e.target.value)} />
             </label>

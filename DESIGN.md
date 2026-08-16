@@ -1,5 +1,5 @@
 ---
-name: RentLens
+name: RentWise
 description: A bold, hand-drawn decision-layer for NYC renters, guided by the mascot Rae through a cream-and-blob illustrated world.
 colors:
   ink: "#15161B"
@@ -66,15 +66,15 @@ components:
     padding: "20px"
 ---
 
-# Design System: RentLens
+# Design System: RentWise
 
 ## Overview
 
 **Creative North Star: "The Renter's Field Guide"**
 
-RentLens replaces the sterile comparison-spreadsheet look with the feel of a friendly, hand-annotated field guide — the kind a sharp friend would sketch for you on a napkin before you sign a lease. The world is built from thick black outlines, a warm unbleached-paper ground, oversized organic blob shapes, and a small mascot named **Rae** who narrates the process in a speech bubble at every step. It is confident and a little playful without being childish: the humor lives in the shapes and the mascot, never in the numbers, which stay plain, legible, and precise.
+RentWise replaces the sterile comparison-spreadsheet look with the feel of a friendly, hand-annotated field guide — the kind a sharp friend would sketch for you on a napkin before you sign a lease. The world is built from thick black outlines, a warm unbleached-paper ground, oversized organic blob shapes, and a small mascot named **Rae** who narrates the process in a speech bubble at every step. It is confident and a little playful without being childish: the humor lives in the shapes and the mascot, never in the numbers, which stay plain, legible, and precise.
 
-Structurally, RentLens commits to **one idea per screen**. Where the old app scrolled a form or a chat log, RentLens prefers a single full-viewport composition: one question, one decision, one Rae line — with a visible progress bar so the renter always knows how far they are into the process. Density is reserved for the results table, the one place where seeing everything at once is the entire point.
+Structurally, RentWise commits to **one idea per screen**. Where the old app scrolled a form or a chat log, RentWise prefers a single full-viewport composition: one question, one decision, one Rae line — with a visible progress bar so the renter always knows how far they are into the process. Density is reserved for the results table, the one place where seeing everything at once is the entire point.
 
 Rejected: soft drop shadows, gradient fills, generic rounded-rectangle icon tiles, corporate blue-on-white SaaS chrome, and a cold neutral gray/green palette pretending to be "trustworthy."
 
@@ -134,7 +134,7 @@ Single-column, centered content column (max-width ~640px for wizard/profile scre
 
 ## Elevation & Depth
 
-RentLens is flat with one deliberate exception: a hard-edged "sticker" offset shadow (no blur) on primary buttons, the active/selected card in a comparison, and Rae's speech bubble. Everything else sits flush on the page with only its ink border for separation.
+RentWise is flat with one deliberate exception: a hard-edged "sticker" offset shadow (no blur) on primary buttons, the active/selected card in a comparison, and Rae's speech bubble. Everything else sits flush on the page with only its ink border for separation.
 
 ### Shadow Vocabulary
 - **Sticker** (`box-shadow: 4px 4px 0 #15161B`): primary buttons, the highlighted "best fit" result card, speech bubbles. Shifts to `2px 2px 0` on press for a tactile "pushed in" feel.

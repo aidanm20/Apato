@@ -5,7 +5,7 @@ const EXPRESSIONS = {
   celebrate: { mouth: 'M37 62 Q50 80 63 62' },
 };
 
-// Rae, the RentLens mascot — placeholder pending a real illustration pass:
+// Rae, the RentWise mascot — placeholder pending a real illustration pass:
 // a plain rounded square with a face. Deliberately simple so it doesn't
 // pretend to be finished art.
 export default function Rae({ size = 64, expression = 'default', className = '' }) {

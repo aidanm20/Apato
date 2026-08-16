@@ -6,6 +6,7 @@ import 'mapbox-gl/dist/mapbox-gl.css';
 import { PROPERTY_COLOR } from '@/lib/chartColors';
 import { COMMUTE_MODES, COMMUTE_MODE_LABEL } from '@/lib/commuteModes';
 import { AMENITY_CATEGORY_KEYWORDS } from '@/lib/amenityCategories';
+import { propertyLabel } from '@/lib/propertyLabel';
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
 
@@ -209,7 +210,7 @@ export default function MapView({ comparisonId, properties, profile, commuteByPr
       const color = PROPERTY_COLOR[i % PROPERTY_COLOR.length];
       const marker = new mapboxgl.Marker({ color })
         .setLngLat([property.lng, property.lat])
-        .setPopup(new mapboxgl.Popup().setHTML(`<strong>${property.address ?? 'Property'}</strong>`))
+        .setPopup(new mapboxgl.Popup().setHTML(`<strong>${propertyLabel(property, 'Property')}</strong>`))
         .addTo(map);
       markersRef.current.push(marker);
       bounds.extend([property.lng, property.lat]);
@@ -364,7 +365,7 @@ export default function MapView({ comparisonId, properties, profile, commuteByPr
                   className="truncate underline decoration-dotted hover:text-signal"
                   title="Open in Google Maps"
                 >
-                  {property.address?.split(',')[0] ?? `Property ${i + 1}`}
+                  {property.nickname?.trim() || property.address?.split(',')[0] || `Property ${i + 1}`}
                 </a>
               </div>
               {routes.length === 0 ? (
