@@ -95,7 +95,7 @@ export default function StackedCostBar({ items, maxScale }) {
           {unknown.length > 0 && (
             <div className="h-full flex-shrink-0 group relative" style={{ width: 28 }}>
               <div className="hidden group-hover:block absolute bottom-full right-0 mb-1.5 z-10 whitespace-nowrap bg-ink text-white text-xs font-semibold rounded-lg px-2.5 py-1.5">
-                {unknown.map((u) => u.label).join(', ')} — not included in total, not $0
+                {unknown.map((u) => u.label).join(', ')}: unknown — not counted in this estimate yet
               </div>
             </div>
           )}
@@ -103,9 +103,10 @@ export default function StackedCostBar({ items, maxScale }) {
       </div>
 
       {unknown.length > 0 && (
-        <p className="text-xs text-ink/60 mt-1">
-          + {unknown.map((u) => u.label).join(', ')} (not included above — unconfirmed, not $0)
-        </p>
+        <div className="text-xs mt-1.5">
+          <p className="font-bold text-ink/70">{unknown.map((u) => u.label).join(', ')}: unknown</p>
+          <p className="text-ink/55">Not counted in this estimate yet.</p>
+        </div>
       )}
     </div>
   );

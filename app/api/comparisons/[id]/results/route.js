@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { authorizeComparison } from '@/lib/authorizeComparison';
-import { summarizeCosts } from '@/lib/costEngine';
+import { costLineItemsWithFallback, summarizeCosts } from '@/lib/costEngine';
 
 export async function GET(request, { params }) {
   const { id: comparisonId } = await params;
@@ -41,6 +41,13 @@ export async function GET(request, { params }) {
   };
 
   const costLineItemsByPropertyId = groupBy(costItemsRes.data, 'property_id');
+  for (const property of properties ?? []) {
+    costLineItemsByPropertyId[property.id] = costLineItemsWithFallback(
+      property,
+      profile,
+      costLineItemsByPropertyId[property.id] ?? [],
+    );
+  }
   const commuteByPropertyId = Object.fromEntries(
     (commuteRes.data ?? []).map((c) => [c.property_id, c])
   );
@@ -55,11 +62,14 @@ export async function GET(request, { params }) {
 
   const costSummaryByPropertyId = {};
   for (const id of propertyIds) {
-    costSummaryByPropertyId[id] = summarizeCosts(costLineItemsByPropertyId[id] ?? []);
+    costSummaryByPropertyId[id] = summarizeCosts(costLineItemsByPropertyId[id] ?? [], profile);
   }
 
   return Response.json({
-    comparison,
+    comparison: {
+      ...comparison,
+      results_take: comparison.results_take ?? comparison.decision_state?.results_take ?? null,
+    },
     profile: profile ?? null,
     properties: properties ?? [],
     costLineItemsByPropertyId,

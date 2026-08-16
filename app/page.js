@@ -1,16 +1,17 @@
 import Link from 'next/link';
-import Rae from '@/components/Rae';
 import RaeSays from '@/components/RaeSays';
 import RLButton from '@/components/RLButton';
 import Blob from '@/components/Blob';
 import IconBadge from '@/components/IconBadge';
+import ComparisonCard from '@/components/ComparisonCard';
+import { HandDrawnUnderline } from '@/components/VisualPrimitives';
 import { sampleComparison } from '@/lib/sampleComparison';
 
 const HOW_IT_WORKS = [
-  { n: 1, icon: 'home', color: 'zest', label: 'Add your properties', body: "Paste in the two or three you've already found." },
-  { n: 2, icon: 'match', color: 'iris', label: 'Answer a few quick questions', body: 'One page per question, with a skip if you’d rather not.' },
-  { n: 3, icon: 'wallet', color: 'coral', label: 'Confirm what we understood', body: "Fix anything we got wrong before we run the numbers." },
-  { n: 4, icon: 'transit', color: 'signal', label: 'See your comparison', body: 'Cost, commute, lifestyle, and a fit score for each one.' },
+  { n: 1, icon: 'home', color: 'zest', label: 'Add your listings', body: 'Drop in a few places you’re considering.' },
+  { n: 2, icon: 'match', color: 'iris', label: 'Tell us what matters', body: 'Rae’ll only ask what could actually change the decision.' },
+  { n: 3, icon: 'wallet', color: 'coral', label: 'Check what we found', body: 'Fix anything that looks off.' },
+  { n: 4, icon: 'transit', color: 'signal', label: 'See how they compare', body: 'Cost, commute, tradeoffs, and overall fit.' },
 ];
 
 const winner = sampleComparison.properties.reduce(
@@ -32,13 +33,11 @@ export default function Home() {
           <div className="grid md:grid-cols-2 gap-14 md:gap-16 items-center">
             <div>
               <h1 className="font-display font-extrabold text-4xl md:text-5xl text-ink max-w-xl mb-6 leading-[1.15]">
-                Already found a few properties?<br />
-                <span className="rl-underline">Let&rsquo;s see which one fits.</span>
+                Found a few listings?<br />
+                <HandDrawnUnderline>Let&rsquo;s narrow it down.</HandDrawnUnderline>
               </h1>
               <p className="text-ink/75 max-w-md mb-10 text-lg leading-relaxed">
-                Import what you&rsquo;ve already found from Zillow, StreetEasy, a broker,
-                or anywhere else &mdash; we&rsquo;ll handle the real costs, commute, and
-                fit from there.
+                Compare the real cost, commute, and day-to-day fit before you decide.
               </p>
 
               <div className="flex flex-col sm:flex-row gap-3">
@@ -55,11 +54,12 @@ export default function Home() {
       {/* Problem framing */}
       <section className="px-6 py-14 border-y-2 border-ink bg-cream-raised">
         <div className="max-w-2xl mx-auto text-center">
-          <p className="text-lg md:text-xl text-ink leading-relaxed">
-            You didn&rsquo;t need another app to <em className="not-italic font-bold">find</em>{" "}
-            an apartment &mdash; you already did that part. You needed something to tell you
-            which one to actually sign for, instead of a spreadsheet of guesses and a
-            gut feeling at 1am.
+          <h2 className="font-display font-extrabold text-2xl md:text-3xl text-ink mb-3">
+            Finding apartments wasn&rsquo;t the problem. Choosing one is.
+          </h2>
+          <p className="text-base md:text-lg text-ink/70 leading-relaxed">
+            RentWise helps you compare the things that are hard to keep straight yourself,
+            so you can make the call with more than a spreadsheet and a gut feeling.
           </p>
         </div>
       </section>
@@ -87,7 +87,7 @@ export default function Home() {
         <div className="max-w-4xl mx-auto flex flex-col sm:flex-row flex-wrap items-center justify-center gap-4 sm:gap-10 text-sm font-semibold">
           <span className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-signal" aria-hidden="true" />
-            No listings to push &mdash; only the ones you already found
+            No sponsored listings
           </span>
           <span className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-signal" aria-hidden="true" />
@@ -95,7 +95,7 @@ export default function Home() {
           </span>
           <span className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-signal" aria-hidden="true" />
-            Your data isn&rsquo;t sold or shared
+            We don&rsquo;t sell your data
           </span>
         </div>
       </section>
@@ -105,39 +105,27 @@ export default function Home() {
         <section className="relative px-6 py-20 overflow-hidden">
           <Blob top="90%" left="85%" color="iris" size={360} opacity={0.65} />
           <Blob top="8%" left="6%" color="zest" size={190} shape={1} opacity={0.3} />
-          <div className="relative max-w-3xl mx-auto">
-            <p className="text-sm text-ink/60 text-center mb-2 font-semibold">
-              Static example, not your data &mdash; illustrative only
-            </p>
+          <div className="relative max-w-5xl mx-auto">
+            <p className="text-sm text-ink/60 text-center mb-2 font-semibold">Sample comparison &middot; Boston</p>
             <h2 className="font-display font-extrabold text-2xl md:text-3xl text-center mb-8">
-              Here&rsquo;s what an answer looks like
+              See how they compare
             </h2>
 
-            <div className="bg-cream-raised border-2 border-ink rounded-2xl p-6 shadow-[var(--shadow-sticker)]">
-              <div className="flex items-center justify-between mb-3">
-                <div>
-                  <p className="text-sm text-ink/60">{winner.label}</p>
-                  <p className="font-display font-bold text-lg">{winner.address}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-3xl font-display font-extrabold">
-                    {winner.priorityFit}
-                    <span className="text-base font-normal text-ink/50">/100</span>
-                  </p>
-                  <p className="text-xs text-ink/60">fit score</p>
-                </div>
-              </div>
-              <p className="text-sm text-ink">
-                <span className="font-bold">Strongest advantage:</span> {winner.strongestAdvantage}
-              </p>
-              <p className="text-sm text-ink mt-1">
-                <span className="font-bold">Worth asking about:</span> {winner.topQuestion}
-              </p>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+              {sampleComparison.properties.map((property, index) => (
+                <ComparisonCard
+                  key={property.id}
+                  property={property}
+                  index={index}
+                  highlight={property.id === winner.id}
+                />
+              ))}
             </div>
 
             <div className="text-center mt-6">
+              <p className="text-sm text-ink/60 mb-3">Costs, priorities, commute, and the questions still worth asking.</p>
               <Link href="/compare/sample" className="text-signal font-bold hover:underline text-sm">
-                See the full sample comparison &rarr;
+                Explore the full comparison &rarr;
               </Link>
             </div>
           </div>
@@ -149,9 +137,9 @@ export default function Home() {
         <Blob top="10%" left="85%" color="coral" size={320} opacity={0.55} />
         <Blob top="88%" left="12%" color="iris" size={200} shape={1} opacity={0.28} />
         <div className="relative max-w-xl mx-auto text-center">
-          <h2 className="font-display font-extrabold text-2xl md:text-3xl mb-2">Ready to see which one fits?</h2>
-          <p className="text-ink/70 mb-8">It takes a few minutes, and you can stop anytime.</p>
-          <RLButton href="/compare/new" size="lg">Get started</RLButton>
+          <h2 className="font-display font-extrabold text-2xl md:text-3xl mb-2">See which one fits</h2>
+          <p className="text-ink/70 mb-8">Add a few listings and start comparing.</p>
+          <RLButton href="/compare/new" size="lg">Compare my listings</RLButton>
         </div>
       </section>
     </main>
@@ -173,18 +161,15 @@ function ChatDemo({ winner }) {
       </div>
 
       {winner && (
-        <div className="border-t-2 border-ink/15 pt-4 flex items-center justify-between opacity-0 animate-[fade-in_0.5s_ease-out_1s_forwards]">
-          <div>
-            <p className="text-xs text-ink/60">Fit for {winner.label}</p>
-            <p className="text-sm text-ink font-bold">{winner.strongestAdvantage}</p>
-          </div>
-          <p className="text-2xl font-display font-extrabold text-ink">
+        <div className="border-t-2 border-ink/15 pt-4 opacity-0 animate-[fade-in_0.5s_ease-out_1s_forwards]">
+          <p className="font-display font-bold text-ink">{winner.label}</p>
+          <p className="text-2xl font-display font-extrabold text-ink mt-0.5">
             {winner.priorityFit}
-            <span className="text-sm font-normal text-ink/50">/100</span>
+            <span className="text-sm font-sans font-normal text-ink/60">/100 fit</span>
           </p>
+          <p className="text-sm text-ink/70 mt-0.5">{winner.shortAdvantage}</p>
         </div>
       )}
-      <Rae size={40} className="absolute -top-4 -right-4" />
     </div>
   );
 }

@@ -10,6 +10,13 @@ import {
 import { normalizeZillowDetail, extractLabeledFactsText } from '@/lib/zillowMapping';
 import { askClaudeJSON } from '@/lib/anthropic';
 import { SCRAPE_SYSTEM } from '@/lib/prompts';
+import { LISTING_EXTRACTABLE_FACT_KEYS } from '@/lib/requirementVerification';
+import {
+  missingListingFields,
+  reconcileListingExtraction,
+  referencesMissingOptionalColumn,
+  stripUnsupportedOptionalListingFields,
+} from '@/lib/listingSemantics';
 
 // Apify sync runs typically take 15-40s (see lib/apify.js). Raise the
 // function's allowed execution time well above that — requires a Vercel plan
@@ -21,21 +28,18 @@ const TYPED_FIELDS = [
   'address', 'lat', 'lng', 'rent', 'rent_is_estimate', 'rent_min', 'rent_max', 'floor_plans',
   'sqft', 'beds', 'baths', 'property_type', 'pet_policy', 'parking_info', 'utilities_included',
   'deposit_amount', 'broker_fee', 'application_fee', 'other_movein_fees', 'lease_term_months',
+  'required_fees_status', 'deposit_rule', 'application_fee_basis', 'available_date',
+  'listing_updated_at', 'photo_reliability', 'extraction_evidence',
   'image_urls',
 ];
 
 // Not plain columns — these live in the fact_states jsonb column (same shape
 // the manual PropertyEditor form writes), so they're merged separately below
 // instead of flowing through the TYPED_FIELDS loop.
-const FACT_STATE_FIELDS = ['elevator', 'laundry'];
+const FACT_STATE_FIELDS = LISTING_EXTRACTABLE_FACT_KEYS;
 
 // Fields structured Zillow data essentially never has — worth a Claude pass
 // over the free-text description if we're still missing them after mapping.
-const PROSE_ONLY_FIELDS = [
-  'pet_policy', 'parking_info', 'utilities_included', 'deposit_amount',
-  'broker_fee', 'application_fee', 'other_movein_fees', 'lease_term_months',
-];
-
 // Description text alone often misses fee/lease-term mentions that Zillow
 // puts in adjacent free-text blocks instead — pull those in too so the
 // Claude pass has the best shot at finding them.
@@ -69,27 +73,45 @@ function proseFactsToFactStates(proseUpdates) {
       ? { status: 'confirmed_absent', value: 'none', source: 'listing' }
       : { status: 'confirmed_present', value: proseUpdates.laundry, source: 'listing' };
   }
+  for (const field of FACT_STATE_FIELDS.filter((key) => !['elevator', 'laundry'].includes(key))) {
+    if (typeof proseUpdates[field] !== 'boolean') continue;
+    facts[field] = {
+      status: proseUpdates[field] ? 'confirmed_present' : 'confirmed_absent',
+      value: proseUpdates[field],
+      source: 'listing',
+    };
+  }
+  if (facts.central_ac?.value === true && !facts.air_conditioning) {
+    facts.air_conditioning = { ...facts.central_ac };
+  }
   return facts;
 }
 
-async function extractFromDescription(description, alreadyKnown, rawItem) {
-  const stillMissing = PROSE_ONLY_FIELDS.filter((f) => alreadyKnown[f] == null);
-  const stillMissingFacts = FACT_STATE_FIELDS.filter((f) => alreadyKnown[f] == null);
-  if (stillMissing.length === 0 && stillMissingFacts.length === 0) return {};
-
+async function extractFromDescription(description, structuredCandidates, rawItem) {
   const prompt = `Listing description:
 """
 ${buildExtractionText(description, rawItem)}
 """
 
-The following facts are already known — do NOT re-derive them: ${TYPED_FIELDS.filter((f) => alreadyKnown[f] != null).join(', ') || 'none'}.
+Structured scraper candidates (these may be incomplete, generic, stale, or contradicted by the prose):
+${JSON.stringify(Object.fromEntries(TYPED_FIELDS.map((field) => [field, structuredCandidates[field]]).filter(([, value]) => value != null)), null, 2)}
 
-Extract ONLY these still-unknown fields if the description states them: ${[...stillMissing, ...stillMissingFacts].join(', ')}.
+Independently extract any explicitly stated fields below. Do not copy a structured candidate unless the prose supports it. More specific prose such as “garages for rent” is useful even when a generic candidate says “Contact manager”.
 pet_policy (string), parking_info (string), utilities_included (object mapping utility name to boolean),
-deposit_amount (number), broker_fee (number), application_fee (number),
-other_movein_fees (object mapping fee label to number), lease_term_months (number),
+deposit_amount (currency amount only), deposit_rule ({ "type": "months_of_rent", "multiplier": number }),
+broker_fee (number), application_fee (number), application_fee_basis ("per_applicant" or "per_household"),
+  other_movein_fees (object mapping fee label to number), lease_term_months (number),
+  required_fees_status ("unconfirmed" only when required/additional fees may apply),
+  available_date (YYYY-MM-DD), listing_updated_at (ISO date-time when stated),
+  photo_reliability ("representative" when photos are not of the exact unit),
+  dishwasher (boolean), outdoor_space (boolean), central_ac (boolean), air_conditioning (boolean),
+  secure_entry (boolean), building_gym (boolean), storage (boolean), home_office_space (boolean),
+  below_grade (boolean). For boolean fields, only return false when the text explicitly confirms absence.
 elevator (boolean — true only if the description confirms the building has one),
 laundry (string, one of "in_unit", "shared", "none" — only if the description states which).
+For utilities_included, true means explicitly included and false means explicitly tenant-paid/not included; omit unknown utilities.
+For “1 mo security”, return deposit_rule with multiplier 1 and never return deposit_amount: 1.
+Also return field_evidence as an object mapping each returned field to a short exact supporting phrase.
 Omit any field not stated in the text — never guess.`;
 
   try {
@@ -165,18 +187,22 @@ export async function POST(request, { params }) {
   // Run the Claude pass even without a description — a listing can still
   // have useful free text in atAGlanceFacts/specialOffers (fed in via
   // buildExtractionText) with no `description` field set at all.
-  const hasExtractionText = mapped.description || extractLabeledFactsText(rawItem).length > 0
-    || rawItem.buildingAttributes?.leaseLengths || rawItem.specialOffers?.length > 0;
-  const proseUpdates = hasExtractionText
+  const extractionText = buildExtractionText(mapped.description, rawItem);
+  const proseUpdates = extractionText.length > 0
     ? await extractFromDescription(mapped.description, mapped, rawItem)
     : {};
+  const resolved = reconcileListingExtraction({ mapped, prose: proseUpdates, text: extractionText });
 
-  const updates = { raw_extracted: rawItem, updated_at: new Date().toISOString() };
+  const updates = {
+    raw_extracted: rawItem,
+    scraped_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
   for (const field of TYPED_FIELDS) {
-    const value = mapped[field] ?? proseUpdates[field];
+    const value = resolved[field];
     if (value !== null && value !== undefined) updates[field] = value;
   }
-  updates.missing_fields = TYPED_FIELDS.filter((f) => updates[f] == null);
+  updates.missing_fields = missingListingFields(TYPED_FIELDS, updates);
 
   // elevator/laundry live in fact_states, not a plain column — merge onto
   // whatever's already there (e.g. a previously user-confirmed commute time)
@@ -198,13 +224,23 @@ export async function POST(request, { params }) {
     updates.fact_states = { ...(existing?.fact_states ?? {}), ...factUpdates };
   }
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from('comparison_properties')
     .update(updates)
     .eq('id', propertyId)
     .eq('comparison_id', comparisonId)
     .select()
     .single();
+
+  if (error && referencesMissingOptionalColumn(error)) {
+    ({ data, error } = await supabase
+      .from('comparison_properties')
+      .update(stripUnsupportedOptionalListingFields(updates))
+      .eq('id', propertyId)
+      .eq('comparison_id', comparisonId)
+      .select()
+      .single());
+  }
 
   if (error) {
     return Response.json({ error: error.message }, { status: 500 });

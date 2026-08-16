@@ -130,7 +130,7 @@ A warm, high-energy palette used at page scale — one dominant blob color leads
 
 ## Layout
 
-Single-column, centered content column (max-width ~640px for wizard/profile screens, ~1024px for results) sitting on a full-bleed cream canvas with blobs pinned to the four corners via fixed/absolute positioning behind a content z-index. Wizard and profile screens are designed to fit one viewport without scrolling on desktop; body copy and chip lists may wrap on mobile before scrolling is needed. Results uses a wider grid (results table / card columns) because comparing 2–3 properties side by side is the one place density wins. Spacing rhythm: generous section gaps (32–56px), tight internal card padding (16–20px), always more space above a heading than below it.
+Single-column, centered content column (max-width ~640px for wizard screens, ~1024px for results) sitting on a full-bleed cream canvas with blobs pinned to the four corners via fixed/absolute positioning behind a content z-index. Wizard screens are designed to fit one viewport without scrolling on desktop; body copy and chip lists may wrap on mobile before scrolling is needed. Results uses a wider grid (results table / card columns) because comparing 2–3 listings side by side is the one place density wins. The editable Priority Profile stays collapsed inside Results until requested. Spacing rhythm: generous section gaps (32–56px), tight internal card padding (16–20px), always more space above a heading than below it.
 
 ## Elevation & Depth
 

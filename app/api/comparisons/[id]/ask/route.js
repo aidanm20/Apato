@@ -41,7 +41,7 @@ export async function POST(request, { params }) {
   };
   const costLineItemsByPropertyId = groupBy(costItemsRes.data, 'property_id');
   const costSummaryByPropertyId = Object.fromEntries(
-    propertyIds.map((id) => [id, summarizeCosts(costLineItemsByPropertyId[id] ?? [])])
+    propertyIds.map((id) => [id, summarizeCosts(costLineItemsByPropertyId[id] ?? [], profile)])
   );
   const scoresByPropertyId = Object.fromEntries((scoresRes.data ?? []).map((s) => [s.property_id, s]));
   const questionsByPropertyId = groupBy(questionsRes.data, 'property_id');

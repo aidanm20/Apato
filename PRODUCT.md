@@ -26,7 +26,7 @@ Core flow: import properties (`/compare/new`, paste/import from Zillow/StreetEas
 
 - Supports comparing 2-3 properties per comparison (import capped at 3).
 - Property import can pull from listing sites or be entered/edited manually; each property must be user-confirmed before continuing.
-- Profile is built via AI conversation, then is user-editable and must be explicitly confirmed before comparison generation.
+- Priorities are built through the guided questions and Rae conversation. A collapsed Priority Profile on Results lets the user review or edit them; saving refreshes the result.
 - Results include: cost reality (estimated costs + move-in cash), priority fit, lifestyle fit, must-haves check, a questions panel, an AI agent for follow-up, and an explore mode for recalculating scenarios.
 - Currently NYC-only in practice (transit commute assumptions, broker-fee cost modeling, StreetEasy as a named import source); multi-city support is a known future expansion, not yet built.
 - Early MVP stage — validating whether the comparison flow itself is useful, not yet optimized for scale or a large existing user base.

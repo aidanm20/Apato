@@ -30,7 +30,7 @@ export default function RootLayout({
       lang="en"
       className={`${baloo.variable} ${inter.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-cream text-ink">
+      <body className="min-h-full flex flex-col text-ink">
         <header className="sticky top-0 z-40 bg-cream/95 backdrop-blur border-b-2 border-ink">
           <div className="flex items-center justify-between px-6 py-3.5 max-w-6xl mx-auto">
             <Link href="/" className="font-display font-extrabold text-lg tracking-tight text-ink">

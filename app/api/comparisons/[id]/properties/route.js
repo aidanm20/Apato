@@ -10,6 +10,8 @@ const TRACKED_LISTING_MISSING_FIELDS = [
   'deposit_amount',
   'broker_fee',
   'application_fee',
+  'required_fees_status',
+  'available_date',
   'lease_term_months',
 ];
 
@@ -17,6 +19,8 @@ const MANUAL_FIELDS = [
   'address', 'lat', 'lng', 'rent', 'rent_is_estimate', 'sqft', 'beds', 'baths',
   'property_type', 'pet_policy', 'parking_info', 'utilities_included',
   'deposit_amount', 'broker_fee', 'application_fee', 'other_movein_fees',
+  'required_fees_status', 'deposit_rule', 'application_fee_basis', 'available_date',
+  'listing_updated_at', 'photo_reliability', 'extraction_evidence',
   'lease_term_months', 'image_urls',
 ];
 
@@ -42,7 +46,7 @@ export async function POST(request, { params }) {
 
   const position = await nextPosition(comparisonId);
   if (position > 3) {
-    return Response.json({ error: 'A comparison can hold at most 3 properties.' }, { status: 400 });
+    return Response.json({ error: 'A comparison can hold at most 3 listings.' }, { status: 400 });
   }
 
   let row = { comparison_id: comparisonId, position, source };

@@ -1,117 +1,93 @@
 'use client';
 
-import {
-  ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar,
-  Legend, Tooltip,
-} from 'recharts';
-import { PROPERTY_COLOR } from '@/lib/chartColors';
-import { labelForDimension } from '@/lib/priorityFit';
+import { useEffect, useRef, useState } from 'react';
 import IconBadge from '@/components/IconBadge';
 
-// Comparison-wide chart: a radar's whole point is overlaying every property
-// on shared axes, so it stays page-level while each property's own score,
-// confidence, and dimension breakdown live in that property's card.
-export default function PriorityFit({ properties, scoresByPropertyId }) {
-  const scoredProperties = properties.filter((p) => scoresByPropertyId[p.id]);
-  const dimensionKeys = scoredProperties.length
-    ? Object.keys(scoresByPropertyId[scoredProperties[0].id].dimension_scores ?? {})
-        .filter((key) => scoredProperties.every((p) => scoresByPropertyId[p.id]?.dimension_scores?.[key] != null))
-        .slice(0, 6)
-    : [];
-
-  // Short label for chart axes/legend/tooltip — a full street address
-  // ("Fairfield Riverpark At Astoria, 18 Ditmars Blvd #1B-1Ba, Astoria, NY
-  // 11105") is far too long for Recharts' legend row and collides with the
-  // polar angle-axis labels beneath it. A nickname is already short, so it's
-  // used as-is; an address falls back to just its first segment.
-  const shortLabel = (p, i) => p.nickname?.trim() || p.address?.split(',')[0] || `Property ${i + 1}`;
-
-  const radarData = dimensionKeys.map((key) => {
-    const row = { dimension: labelForDimension(key, scoresByPropertyId[properties[0]?.id]?.dimension_scores ?? {}) };
-    for (const p of properties) {
-      const score = scoresByPropertyId[p.id]?.dimension_scores?.[key]?.score;
-      if (score != null) row[p.id] = Math.round(score);
-    }
-    return row;
+function winnerText(row, properties) {
+  if (row.status === 'unknown') return 'Not enough info';
+  if (row.status === 'tie') return 'About even';
+  const labels = row.winnerIds.map((id) => {
+    const index = properties.findIndex((property) => property.id === id);
+    return String.fromCharCode(65 + Math.max(0, index));
   });
+  return row.status === 'shared' ? `${labels.join(' & ')} share this one` : `${labels[0]} wins`;
+}
 
-  if (dimensionKeys.length === 0) return null;
+function valueLine(row, properties) {
+  const values = properties.map((property, index) => (
+    `${String.fromCharCode(65 + index)} ${row.valuesByPropertyId[property.id] ?? 'Unknown'}`
+  ));
+  let difference = '';
+  if (row.delta != null && row.status === 'winner') {
+    if (row.id === 'monthly') difference = ` · $${Math.round(row.delta).toLocaleString('en-US')} apart`;
+    if (row.id === 'commute') difference = ` · ${Math.round(row.delta)} min apart`;
+    if (row.id === 'movein') difference = ` · $${Math.round(row.delta).toLocaleString('en-US')} apart`;
+  }
+  return `${values.join(' · ')}${difference}`;
+}
+
+export default function PriorityFit({ properties, insights, animate = false, onRevealComplete }) {
+  const sectionRef = useRef(null);
+  const [inView, setInView] = useState(!animate);
+
+  useEffect(() => {
+    if (!animate) return undefined;
+    const element = sectionRef.current;
+    if (!element) return undefined;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setInView(true);
+        observer.disconnect();
+      }
+    }, { threshold: 0.2 });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [animate]);
+
+  if (properties.length < 2 || !insights?.matchups?.length) return null;
+  const top = insights.ranking[0];
+  const second = insights.ranking[1];
+  const overall = !top || top.score == null || second?.score == null || top.score === second.score
+    ? 'Too close to call'
+    : `${top.label} has ${top.score - second.score <= 3 ? 'a slight edge' : 'the edge'}`;
 
   return (
-    <section className="bg-cream-raised border-2 border-ink rounded-2xl p-5">
-      <div className="flex items-center gap-2.5 mb-1">
-        <IconBadge icon="match" color="iris" size={30} />
-        <h2 className="font-display font-bold text-lg">Priority Fit, Side by Side</h2>
+    <section ref={sectionRef} id="priority-fit" className="relative mt-4 scroll-mt-10 bg-cream-raised border-2 border-ink rounded-2xl px-5 pb-5 pt-5">
+      <IconBadge icon="match" color="iris" size={64} sticker className="absolute -top-5 left-5 -rotate-3" />
+      <div className="flex items-center min-h-9 pl-[4.5rem] mb-1">
+        <h2 className="font-display font-bold text-xl">Where each one wins</h2>
       </div>
-      <p className="text-sm text-ink/60 mb-1">How each property performs on what genuinely matters to you.</p>
-      <p className="text-xs text-ink/65 mb-4">
-        This reflects fit for your stated needs — it is not a measure of the property&rsquo;s overall quality.
-      </p>
+      <p className="text-sm text-ink/60 mb-5">The clearest differences, using the priorities and facts in this comparison.</p>
 
-      {/* Desktop: radar. Mobile: horizontal bars per dimension. Taller
-          container + shrunk polygon (outerRadius) reserve room for both the
-          6 axis labels and the legend row below without them colliding. */}
-      <div className="hidden md:block h-[28rem]">
-        <ResponsiveContainer width="100%" height="100%">
-          <RadarChart data={radarData} outerRadius="62%" margin={{ top: 16, right: 24, bottom: 16, left: 24 }}>
-            <PolarGrid stroke="rgba(21,22,27,0.15)" />
-            <PolarAngleAxis
-              dataKey="dimension"
-              tick={{ fontSize: 12, fontFamily: 'var(--font-inter)', fontWeight: 600, fill: '#15161B' }}
-            />
-            <PolarRadiusAxis
-              domain={[0, 100]}
-              tick={{ fontSize: 10, fontFamily: 'var(--font-inter)', fill: 'rgba(21,22,27,0.5)' }}
-            />
-            {properties.map((p, i) => (
-              <Radar
-                key={p.id}
-                name={shortLabel(p, i)}
-                dataKey={p.id}
-                stroke={PROPERTY_COLOR[i % PROPERTY_COLOR.length]}
-                fill={PROPERTY_COLOR[i % PROPERTY_COLOR.length]}
-                fillOpacity={0.18}
-                strokeWidth={2.5}
-              />
-            ))}
-            <Legend wrapperStyle={{ fontSize: 12, fontFamily: 'var(--font-inter)', fontWeight: 700, paddingTop: 12 }} />
-            <Tooltip
-              contentStyle={{
-                background: 'var(--color-cream-raised)',
-                border: '2px solid var(--color-ink)',
-                borderRadius: 12,
-                fontFamily: 'var(--font-inter)',
-                fontSize: 12,
-              }}
-              labelStyle={{ fontWeight: 700, color: 'var(--color-ink)' }}
-            />
-          </RadarChart>
-        </ResponsiveContainer>
-      </div>
-
-      <div className="md:hidden space-y-4">
-        {dimensionKeys.map((key) => (
-          <div key={key}>
-            <p className="text-xs font-bold text-ink/70 mb-1">{labelForDimension(key, scoresByPropertyId[properties[0]?.id]?.dimension_scores ?? {})}</p>
-            {properties.map((p, i) => {
-              const score = scoresByPropertyId[p.id]?.dimension_scores?.[key]?.score;
-              if (score == null) return null;
-              return (
-                <div key={p.id} className="flex items-center gap-2 mb-1">
-                  <span className="text-xs font-semibold w-20 truncate">{shortLabel(p, i)}</span>
-                  <div className="flex-1 h-3 rounded-full bg-cream border border-ink/25 overflow-hidden">
-                    <div
-                      className="h-full rounded-full"
-                      style={{ width: `${score}%`, backgroundColor: PROPERTY_COLOR[i % PROPERTY_COLOR.length] }}
-                    />
-                  </div>
-                  <span className="text-xs font-bold w-8 text-right">{Math.round(score)}</span>
-                </div>
-              );
-            })}
+      <div className="divide-y-2 divide-ink/10 border-y-2 border-ink/10">
+        {insights.matchups.map((row, index) => (
+          <div
+            key={row.id}
+            className={`grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center py-4 ${animate ? 'results-matchup-reveal' : ''} ${inView ? 'is-visible' : ''}`}
+            style={animate ? { animationDelay: `${index * 160}ms` } : undefined}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <IconBadge icon={row.icon} color={row.id === 'monthly' ? 'zest' : row.id === 'commute' ? 'iris' : 'coral'} size={42} />
+              <div className="min-w-0">
+                <h3 className="font-display font-bold text-lg leading-tight">{row.label}</h3>
+                <p className="text-sm text-ink/55 truncate sm:whitespace-normal">{valueLine(row, properties)}</p>
+              </div>
+            </div>
+            <span className={`justify-self-start sm:justify-self-end rounded-full border-2 border-ink px-3 py-1 text-sm font-bold ${row.status === 'unknown' ? 'bg-cream text-ink/55' : 'bg-zest'} ${animate && inView && row.status !== 'unknown' ? 'results-winner-pop' : ''}`}>
+              {winnerText(row, properties)}
+            </span>
           </div>
         ))}
+        <div
+          className={`flex items-center justify-between gap-3 py-5 ${animate ? 'results-matchup-reveal' : ''} ${inView ? 'is-visible' : ''}`}
+          style={animate ? { animationDelay: `${insights.matchups.length * 160}ms` } : undefined}
+          onAnimationEnd={onRevealComplete}
+        >
+          <span className="font-display font-extrabold text-lg">Overall</span>
+          <span className="font-display font-extrabold text-lg">{overall}</span>
+        </div>
       </div>
+      <p className="mt-3 text-xs text-ink/45">Scores reflect your priorities, not the overall quality of the listing.</p>
     </section>
   );
 }

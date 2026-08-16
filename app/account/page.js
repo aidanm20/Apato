@@ -5,6 +5,7 @@ import Link from 'next/link';
 import RLButton from '@/components/RLButton';
 import Blob from '@/components/Blob';
 import { propertyLabel } from '@/lib/propertyLabel';
+import { HandDrawnUnderline } from '@/components/VisualPrimitives';
 
 const STATUS_LABEL = {
   contact_first: 'Contact First',
@@ -16,8 +17,8 @@ const STATUS_LABEL = {
 };
 
 const COMPARISON_STATUS_LABEL = {
-  draft: 'Importing properties',
-  conversation: 'Answering questions',
+  draft: 'Adding listings',
+  conversation: 'Setting priorities',
   profile_confirmed: 'Ready to generate',
   generated: 'Results ready',
 };
@@ -91,7 +92,7 @@ export default function AccountPage() {
       <div className="relative px-6 py-10 max-w-3xl mx-auto">
       <div className="flex items-center justify-between mb-6 gap-3 flex-wrap">
         <h1 className="font-display font-extrabold text-2xl">
-          My <span className="rl-underline">Rental Cases</span>
+          My <HandDrawnUnderline variant={2}>Rental Cases</HandDrawnUnderline>
         </h1>
         <RLButton href="/compare/new">Start a New Rental Case</RLButton>
       </div>

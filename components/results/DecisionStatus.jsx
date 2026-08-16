@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import SelectDropdown from '@/components/SelectDropdown';
 
 const STATUS_OPTIONS = [
   { value: 'contact_first', label: 'Contact First' },
@@ -29,17 +30,15 @@ export default function DecisionStatus({ comparisonId, property, status, onChang
   }
 
   return (
-    <select
-      className="text-xs font-semibold border-2 border-ink rounded-full px-2.5 py-1 bg-cream-raised"
+    <SelectDropdown
       value={status ?? ''}
       disabled={busy}
-      onChange={(e) => handleChange(e.target.value)}
-      onClick={(e) => e.stopPropagation()}
-    >
-      <option value="" disabled>Set status</option>
-      {STATUS_OPTIONS.map((opt) => (
-        <option key={opt.value} value={opt.value}>{opt.label}</option>
-      ))}
-    </select>
+      onChange={handleChange}
+      options={[
+        { value: '', label: 'Set status', disabled: true },
+        ...STATUS_OPTIONS,
+      ]}
+      className="min-w-40"
+    />
   );
 }

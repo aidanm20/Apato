@@ -9,9 +9,9 @@ import { PROPERTY_COLOR } from '@/lib/chartColors';
 import { propertyLabel } from '@/lib/propertyLabel';
 
 const STATUS_CTA = {
-  draft: { href: (id) => `/compare/${id}/chat`, label: 'Start the Conversation' },
-  conversation: { href: (id) => `/compare/${id}/chat`, label: 'Continue the Conversation' },
-  profile_confirmed: { href: (id) => `/compare/${id}/profile`, label: 'Review Your Profile' },
+  draft: { href: (id) => `/compare/${id}/priorities`, label: 'Set priorities' },
+  conversation: { href: (id) => `/compare/${id}/priorities`, label: 'Keep setting priorities' },
+  profile_confirmed: { href: (id) => `/compare/${id}/results`, label: 'View Results' },
   generated: { href: (id) => `/compare/${id}/results`, label: 'View Results' },
 };
 
@@ -44,19 +44,19 @@ export default async function ComparisonOverviewPage({ params }) {
       <Blob top="20%" left="6%" color="coral" size={190} shape={2} opacity={0.28} />
       <Blob top="65%" left="80%" color="iris" size={210} shape={3} opacity={0.25} />
       <div className="relative px-6 py-10 max-w-3xl mx-auto">
-      <StepNav comparisonId={id} currentIndex={0} furthestIndex={furthestStepIndex(comparison.status)} />
+      <StepNav comparisonId={id} currentIndex={0} furthestIndex={furthestStepIndex(comparison.status)} prioritiesComplete={['profile_confirmed', 'generated'].includes(comparison.status)} />
       <div className="flex items-start justify-between gap-4 flex-wrap mb-1">
-        <h1 className="font-display font-extrabold text-2xl">{isSingle ? 'Listing Imported' : 'Properties Imported'}</h1>
+        <h1 className="font-display font-extrabold text-2xl">{isSingle ? 'Listing added' : 'Listings added'}</h1>
       </div>
       <p className="text-ink/70 mb-8">
         {isSingle
           ? 'Next, a few quick questions build your priorities, then we evaluate this listing against them.'
-          : 'Next, a few quick questions build your priorities, then we compare these properties against them.'}
+          : 'Next, a few quick questions build your priorities, then we compare these listings against them.'}
       </p>
 
       {(properties ?? []).length === 0 ? (
         <div className="border-2 border-dashed border-ink/40 rounded-2xl p-6 mb-8 text-center">
-          <p className="text-sm text-ink/70">No listings were imported for this Rental Case yet.</p>
+          <p className="text-sm text-ink/70">No listings have been added to this Rental Case yet.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">

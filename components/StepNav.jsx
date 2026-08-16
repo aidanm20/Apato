@@ -1,32 +1,17 @@
 import Link from 'next/link';
 import { STEPS } from '@/lib/steps';
 
-export default function StepNav({ comparisonId, currentIndex, furthestIndex }) {
-  const prevStep = currentIndex > 0 ? STEPS[currentIndex - 1] : null;
-  const nextStep =
-    currentIndex < STEPS.length - 1 && currentIndex + 1 <= furthestIndex
-      ? STEPS[currentIndex + 1]
-      : null;
-
+export default function StepNav({ comparisonId, currentIndex, furthestIndex, prioritiesComplete = false }) {
   return (
-    <div className="flex items-center gap-3 mb-6">
-      {prevStep ? (
-        <Link
-          href={prevStep.path(comparisonId)}
-          className="text-sm font-semibold text-ink/70 hover:text-ink shrink-0"
-        >
-          &larr; Back
-        </Link>
-      ) : (
-        <span className="text-sm text-ink/25 shrink-0">&larr; Back</span>
-      )}
-
-      <ol className="flex items-center gap-2 flex-1 min-w-0">
+    <nav aria-label="Rental Case progress" className="mb-6 overflow-x-auto">
+      <ol className="flex items-center justify-center gap-2 min-w-max mx-auto px-1">
         {STEPS.map((step, i) => {
           const reachable = i <= furthestIndex;
           const isCurrent = i === currentIndex;
+          const label = step.key === 'priorities' && prioritiesComplete ? step.completedLabel : step.label;
           const content = (
             <span
+              aria-current={isCurrent ? 'step' : undefined}
               className={`text-xs font-bold px-2.5 py-1 rounded-full border-2 whitespace-nowrap ${
                 isCurrent
                   ? 'bg-zest border-ink text-ink'
@@ -35,7 +20,7 @@ export default function StepNav({ comparisonId, currentIndex, furthestIndex }) {
                   : 'border-ink/15 text-ink/25'
               }`}
             >
-              {i + 1}. {step.label}
+              {i + 1}. {label}
             </span>
           );
           return (
@@ -50,17 +35,6 @@ export default function StepNav({ comparisonId, currentIndex, furthestIndex }) {
           );
         })}
       </ol>
-
-      {nextStep ? (
-        <Link
-          href={nextStep.path(comparisonId)}
-          className="text-sm font-semibold text-ink/70 hover:text-ink shrink-0"
-        >
-          Next &rarr;
-        </Link>
-      ) : (
-        <span className="text-sm text-ink/25 shrink-0">Next &rarr;</span>
-      )}
-    </div>
+    </nav>
   );
 }

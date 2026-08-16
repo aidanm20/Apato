@@ -4,15 +4,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import { PROPERTY_COLOR } from '@/lib/chartColors';
-import { COMMUTE_MODES, COMMUTE_MODE_LABEL } from '@/lib/commuteModes';
-import { AMENITY_CATEGORY_KEYWORDS } from '@/lib/amenityCategories';
 import { propertyLabel } from '@/lib/propertyLabel';
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN;
-
-function selectClass() {
-  return 'border-2 border-ink rounded-full px-3 py-1.5 text-sm font-semibold bg-cream-raised focus:outline-none focus:border-signal';
-}
 
 // Normalizes the two shapes commute rows show up in: the stored
 // commute_results row (snake_case, from the results API) and the live
@@ -22,7 +16,16 @@ function durationOf(commute) {
   return commute.duration_minutes ?? commute.durationMinutes ?? null;
 }
 
-export default function MapView({ comparisonId, properties, profile, commuteByPropertyId }) {
+export default function MapView({
+  comparisonId,
+  properties,
+  profile,
+  commuteByPropertyId,
+  mode,
+  destinationType,
+  destinationLabel,
+  maxNearby,
+}) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const loadedRef = useRef(false);
@@ -31,21 +34,11 @@ export default function MapView({ comparisonId, properties, profile, commuteByPr
   const cacheRef = useRef({});
 
   const hasWorkDestination = profile?.commute_lat != null && profile?.commute_lng != null;
-  const initialMode = profile?.commute_mode || 'walk';
-
-  const destinationOptions = useMemo(() => [
-    ...(hasWorkDestination ? [{ type: 'work', label: 'Work / commute' }] : []),
-    ...AMENITY_CATEGORY_KEYWORDS.map((c) => ({ type: c.type, label: c.label })),
-  ], [hasWorkDestination]);
-
-  const [mode, setMode] = useState(initialMode);
-  const [destinationType, setDestinationType] = useState(hasWorkDestination ? 'work' : destinationOptions[0]?.type);
-  const [maxNearby, setMaxNearby] = useState(3);
   const [fetchedRoutes, setFetchedRoutes] = useState(null);
   const [loadingRoutes, setLoadingRoutes] = useState(false);
   const [routeError, setRouteError] = useState('');
 
-  const isInitialSelection = destinationType === 'work' && mode === initialMode;
+  const isInitialSelection = destinationType === 'work' && mode === profile?.commute_mode;
 
   const hasCoords = properties.some((p) => p.lat != null && p.lng != null);
 
@@ -105,13 +98,15 @@ export default function MapView({ comparisonId, properties, profile, commuteByPr
             lat: profile.commute_lat,
             lng: profile.commute_lng,
             durationMinutes: durationOf(commute),
-            isEstimate: mode === 'transit',
+            isEstimate: false,
             geometry: null,
+            provider: 'mapbox',
+            transitLines: [],
           }]
         : [];
     }
     return map;
-  }, [properties, commuteByPropertyId, profile, hasWorkDestination, mode]);
+  }, [properties, commuteByPropertyId, profile, hasWorkDestination]);
 
   const routesByPropertyId = useMemo(() => {
     if (fetchedRoutes) return fetchedRoutes.routesByPropertyId ?? {};
@@ -290,57 +285,12 @@ export default function MapView({ comparisonId, properties, profile, commuteByPr
     );
   }
 
-  const anyEstimate = properties.some((p) => routesByPropertyId[p.id]?.some((r) => r.isEstimate));
-  const activeLabel = destinationOptions.find((d) => d.type === destinationType)?.label ?? '';
-
+  const activeLabel = destinationLabel ?? '';
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-4">
-        <div>
-          <label className="block text-xs uppercase tracking-wide text-ink/60 font-bold mb-1">
-            Travel mode
-          </label>
-          <select className={selectClass()} value={mode} onChange={(e) => setMode(e.target.value)}>
-            {COMMUTE_MODES.map((m) => (
-              <option key={m} value={m}>{COMMUTE_MODE_LABEL[m]}</option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="block text-xs uppercase tracking-wide text-ink/60 font-bold mb-1">
-            Show routes to
-          </label>
-          <select
-            className={selectClass()}
-            value={destinationType}
-            onChange={(e) => setDestinationType(e.target.value)}
-          >
-            {destinationOptions.map((d) => (
-              <option key={d.type} value={d.type}>{d.label}</option>
-            ))}
-          </select>
-        </div>
-        {destinationType !== 'work' && (
-          <div>
-            <label className="block text-xs uppercase tracking-wide text-ink/60 font-bold mb-1">
-              Nearby places to show: {maxNearby}
-            </label>
-            <input
-              type="range"
-              min={1}
-              max={6}
-              step={1}
-              value={maxNearby}
-              onChange={(e) => setMaxNearby(Number(e.target.value))}
-              className="w-36 accent-signal align-middle"
-            />
-          </div>
-        )}
-        {loadingRoutes && <span className="text-xs text-ink/60 pb-2">Updating routes…</span>}
-      </div>
+      {loadingRoutes && <p className="text-xs text-ink/60">Updating routes…</p>}
 
       {routeError && <p className="text-xs text-coral">{routeError}</p>}
-
       <div ref={containerRef} className="rounded-2xl overflow-hidden border-2 border-ink" style={{ height: 360 }} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
@@ -377,14 +327,20 @@ export default function MapView({ comparisonId, properties, profile, commuteByPr
               ) : (
                 <ul className="space-y-0.5">
                   {routes.map((route, idx) => (
-                    <li key={idx} className="flex justify-between gap-2 text-ink/70">
-                      <span className="truncate">
-                        {destinationType === 'work' ? route.label : `${idx + 1}. ${route.label}`}
-                      </span>
-                      <span className="shrink-0">
-                        {route.durationMinutes != null ? `${Math.round(route.durationMinutes)} min` : '—'}
-                        {route.isEstimate ? '*' : ''}
-                      </span>
+                    <li key={idx} className="text-ink/70">
+                      <div className="flex justify-between gap-2">
+                        <span className="truncate">
+                          {destinationType === 'work' ? route.label : `${idx + 1}. ${route.label}`}
+                        </span>
+                        <span className="shrink-0">
+                          {route.durationMinutes != null ? `${Math.round(route.durationMinutes)} min` : '—'}
+                        </span>
+                      </div>
+                      {route.transitLines?.length > 0 && (
+                        <p className="text-[11px] font-semibold text-ink/50 mt-0.5">
+                          {route.transitLines.map((line) => line.name).join(' · ')}
+                        </p>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -394,11 +350,6 @@ export default function MapView({ comparisonId, properties, profile, commuteByPr
         })}
       </div>
 
-      {anyEstimate && (
-        <p className="text-[11px] text-ink/65">
-          *Transit time estimated using driving time — Mapbox does not provide a transit profile.
-        </p>
-      )}
     </div>
   );
 }
