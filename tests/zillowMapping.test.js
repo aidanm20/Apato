@@ -26,4 +26,25 @@ describe('Zillow detail mapping', () => {
     expect(result.rent).toBe(2525);
     expect(result.rent_is_estimate).toBe(true);
   });
+
+  it('describes object-shaped parking policies instead of stringifying them as "[object Object]"', () => {
+    const result = normalizeZillowDetail({
+      buildingAttributes: {
+        detailedParkingPolicies: [
+          { type: 'Garage', fee: 50 },
+          { type: 'SurfaceLot' },
+        ],
+      },
+    });
+
+    expect(result.parking_info).toBe('Garage ($50/mo), Surface Lot');
+  });
+
+  it('still handles plain string parking arrays', () => {
+    const result = normalizeZillowDetail({
+      resoFacts: { parkingFeatures: ['Garage', 'OffStreet'] },
+    });
+
+    expect(result.parking_info).toBe('Garage, Off Street');
+  });
 });

@@ -30,7 +30,7 @@ const TYPED_FIELDS = [
   'deposit_amount', 'broker_fee', 'application_fee', 'other_movein_fees', 'lease_term_months',
   'required_fees_status', 'deposit_rule', 'application_fee_basis', 'available_date',
   'listing_updated_at', 'photo_reliability', 'extraction_evidence',
-  'image_urls',
+  'image_urls', 'amenities',
 ];
 
 // Not plain columns — these live in the fact_states jsonb column (same shape
@@ -106,7 +106,10 @@ broker_fee (number), application_fee (number), application_fee_basis ("per_appli
   photo_reliability ("representative" when photos are not of the exact unit),
   dishwasher (boolean), outdoor_space (boolean), central_ac (boolean), air_conditioning (boolean),
   secure_entry (boolean), building_gym (boolean), storage (boolean), home_office_space (boolean),
-  below_grade (boolean). For boolean fields, only return false when the text explicitly confirms absence.
+  below_grade (boolean), pool (boolean), hot_tub (boolean), bike_storage (boolean),
+  package_service (boolean), business_center (boolean), rooftop_deck (boolean),
+  private_outdoor_space (boolean), hardwood_floors (boolean).
+  For boolean fields, only return false when the text explicitly confirms absence.
 elevator (boolean — true only if the description confirms the building has one),
 laundry (string, one of "in_unit", "shared", "none" — only if the description states which).
 For utilities_included, true means explicitly included and false means explicitly tenant-paid/not included; omit unknown utilities.

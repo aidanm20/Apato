@@ -1,9 +1,12 @@
 'use client';
 
+import { useState } from 'react';
 import { QuestionRow, AddQuestion } from './QuestionsPanel';
 import IconBadge from '@/components/IconBadge';
 import { PROPERTY_COLOR } from '@/lib/chartColors';
 import { propertyLabel } from '@/lib/propertyLabel';
+
+const QUESTIONS_PAGE_SIZE = 2;
 
 function questionLabel(text) {
   const value = String(text ?? '');
@@ -48,6 +51,14 @@ export default function OpenQuestions({
   readOnly = false,
 }) {
   const isSingle = properties.length === 1;
+  const [visibleCountByPropertyId, setVisibleCountByPropertyId] = useState({});
+
+  function showMore(propertyId) {
+    setVisibleCountByPropertyId((prev) => ({
+      ...prev,
+      [propertyId]: (prev[propertyId] ?? QUESTIONS_PAGE_SIZE) + QUESTIONS_PAGE_SIZE,
+    }));
+  }
 
   return (
     <section className="relative mt-4 bg-cream-raised border-2 border-ink rounded-2xl px-5 pb-5 pt-5">
@@ -83,34 +94,48 @@ export default function OpenQuestions({
         </div>
       )}
 
-      <details className="group rounded-2xl border-2 border-ink/20 px-4 py-3">
+      <details className="group rounded-2xl border-2 border-ink/20 bg-cream-raised px-4 py-3 open:pb-4">
         <summary className="cursor-pointer list-none flex items-center justify-between gap-3 font-display font-bold [&::-webkit-details-marker]:hidden">
           Other things worth confirming
-          <span className="text-sm font-sans text-ink/50 group-open:rotate-45 transition-transform">+</span>
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 border-ink/25 text-sm font-sans text-ink/50 group-open:rotate-45 transition-transform">+</span>
         </summary>
-        <div className="mt-3 space-y-5 border-t border-ink/15 pt-3">
+        <div className="mt-3 space-y-4 border-t border-ink/15 pt-4">
           {properties.map((property, index) => {
             const questions = [...(questionsByPropertyId?.[property.id] ?? [])]
               .filter((question) => question.status !== 'answered')
               .sort((left, right) => questionPriority(right, profile) - questionPriority(left, profile));
+            const visibleCount = visibleCountByPropertyId[property.id] ?? QUESTIONS_PAGE_SIZE;
+            const visibleQuestions = questions.slice(0, visibleCount);
+            const remaining = questions.length - visibleQuestions.length;
             return (
-              <div key={property.id} className={index > 0 ? 'border-t-2 border-ink/10 pt-4' : ''}>
-                <p className="mb-2 flex min-w-0 items-center gap-2 text-xs font-bold text-ink/65">
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 border-ink text-[10px] text-white" style={{ backgroundColor: PROPERTY_COLOR[index % PROPERTY_COLOR.length] }}>
+              <div key={property.id} className="rounded-xl border-2 border-ink/10 bg-cream px-3.5 py-3">
+                <p className="mb-1.5 flex min-w-0 items-center gap-2">
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 border-ink text-[10px] font-bold text-white" style={{ backgroundColor: PROPERTY_COLOR[index % PROPERTY_COLOR.length] }}>
                     {String.fromCharCode(65 + index)}
                   </span>
-                  <span className="truncate">{propertyLabel(property, `Property ${index + 1}`)}</span>
+                  <span className="truncate font-display font-bold text-sm">{propertyLabel(property, `Property ${index + 1}`)}</span>
                 </p>
-                {questions.length === 0 && <p className="text-sm text-ink/55">Nothing important is waiting on an answer.</p>}
-                {questions.map((question) => readOnly ? (
+                {questions.length === 0 && <p className="text-sm text-ink/55 pl-8">Nothing important is waiting on an answer.</p>}
+                {visibleQuestions.map((question) => readOnly ? (
                   <div key={question.id} className="border-b border-ink/10 py-2.5 last:border-0">
                     <p className="text-xs font-bold text-ink/45">{questionLabel(question.question_text)}</p>
                     <p className="text-sm">{question.question_text}</p>
                   </div>
                 ) : (
-                  <QuestionRow key={question.id} comparisonId={comparisonId} question={question} title={questionLabel(question.question_text)} onAnswered={onQuestionsChanged} />
+                  <QuestionRow key={question.id} comparisonId={comparisonId} question={question} title={questionLabel(question.question_text)} onAnswered={onQuestionsChanged} onDeleted={onQuestionsChanged} />
                 ))}
-                {!readOnly && <AddQuestion comparisonId={comparisonId} propertyId={property.id} onAdded={onQuestionsChanged} />}
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  {remaining > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => showMore(property.id)}
+                      className="rounded-full border-2 border-ink/25 px-3 py-1.5 text-xs font-bold text-ink/65 hover:border-ink hover:bg-cream-raised hover:text-ink"
+                    >
+                      Show {Math.min(remaining, QUESTIONS_PAGE_SIZE)} more question{remaining === 1 ? '' : 's'}
+                    </button>
+                  )}
+                  {!readOnly && <AddQuestion comparisonId={comparisonId} propertyId={property.id} onAdded={onQuestionsChanged} />}
+                </div>
               </div>
             );
           })}

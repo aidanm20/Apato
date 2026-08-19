@@ -4,6 +4,7 @@ import RLButton from '@/components/RLButton';
 import Blob from '@/components/Blob';
 import IconBadge from '@/components/IconBadge';
 import ComparisonCard from '@/components/ComparisonCard';
+import NewsletterSignup from '@/components/NewsletterSignup';
 import { HandDrawnUnderline } from '@/components/VisualPrimitives';
 import { sampleComparison } from '@/lib/sampleComparison';
 
@@ -140,6 +141,17 @@ export default function Home() {
           <h2 className="font-display font-extrabold text-2xl md:text-3xl mb-2">See which one fits</h2>
           <p className="text-ink/70 mb-8">Add a few listings and start comparing.</p>
           <RLButton href="/compare/new" size="lg">Compare my listings</RLButton>
+        </div>
+      </section>
+
+      {/* Newsletter signup */}
+      <section className="px-6 py-16 border-t-2 border-ink">
+        <div className="max-w-xl mx-auto text-center flex flex-col items-center">
+          <h2 className="font-display font-extrabold text-xl md:text-2xl mb-2">Stay in the loop</h2>
+          <p className="text-ink/70 mb-6 text-sm md:text-base">
+            Join our newsletter to receive occasional updates!
+          </p>
+          <NewsletterSignup />
         </div>
       </section>
     </main>

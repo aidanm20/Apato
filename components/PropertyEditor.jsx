@@ -185,7 +185,7 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
           </span>
           <span className="min-w-0">
             <p className="font-bold text-sm truncate">
-              {form.address || `Listing ${optionLetter}`}
+              {propertyLabel({ nickname: form.nickname, address: form.address }, `Listing ${optionLetter}`)}
             </p>
             <span className={`block text-xs truncate ${property.user_confirmed ? 'text-moss' : 'text-ink/60'}`}>
               {property.user_confirmed ? 'Confirmed correct' : 'Review and confirm the details below'}

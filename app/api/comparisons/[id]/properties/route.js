@@ -61,6 +61,9 @@ export async function POST(request, { params }) {
     row.source_url = body.sourceUrl ?? null;
     row.missing_fields = MANUAL_FIELDS; // populated once /extract runs
     row.user_confirmed = false;
+  } else if (source === 'photo') {
+    row.missing_fields = MANUAL_FIELDS; // populated once /extract-photo runs
+    row.user_confirmed = false;
   } else if (source === 'tracked_listing') {
     const { trackedListingId } = body;
     if (!trackedListingId) {

@@ -540,7 +540,7 @@ export default function PrioritiesPage() {
               </section>
             )}
             {error && <p role="alert" className="mt-4 rounded-xl border-2 border-coral bg-white p-3 text-sm font-semibold text-coral">{error}</p>}
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-5">
               <RLButton size="lg" onClick={runComparison} disabled={busy}>{busy ? 'Running comparison…' : completed ? 'Back to results' : 'Run comparison'}</RLButton>
               {completed && <button type="button" onClick={() => router.push(`/compare/${id}/results`)} className="text-sm font-bold text-ink/55 underline">Cancel</button>}
             </div>

@@ -34,10 +34,11 @@ function routesFor(routesByPropertyId, propertyId) {
   return (routesByPropertyId?.[propertyId] ?? []).filter((route) => route.provider === 'google_routes');
 }
 
-export default function GoogleTransitMap({
+export default function CommuteMap({
   comparisonId,
   properties,
   profile,
+  mode,
   destinationType,
   maxNearby,
 }) {
@@ -60,21 +61,21 @@ export default function GoogleTransitMap({
     fetch(`/api/comparisons/${comparisonId}/map-routes`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode: 'transit', destinationType, maxNearby }),
+      body: JSON.stringify({ mode, destinationType, maxNearby }),
     })
       .then(async (response) => {
         const body = await response.json();
-        if (!response.ok || body.error) throw new Error(body.error || 'Could not load transit routes.');
+        if (!response.ok || body.error) throw new Error(body.error || 'Could not load routes.');
         if (!cancelled) setRoutesByPropertyId(body.routesByPropertyId ?? {});
       })
       .catch(() => {
-        if (!cancelled) setError('Reliable transit routes are unavailable right now.');
+        if (!cancelled) setError('Reliable routes are unavailable right now.');
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
-  }, [canRequest, comparisonId, destinationType, maxNearby]);
+  }, [canRequest, comparisonId, mode, destinationType, maxNearby]);
 
   useEffect(() => {
     if (!GOOGLE_MAPS_KEY || !containerRef.current || propertiesWithCoordinates.length === 0 || !canRequest) return;
@@ -146,7 +147,7 @@ export default function GoogleTransitMap({
   }, [canRequest, propertiesWithCoordinates, routesByPropertyId]);
 
   if (!canRequest) {
-    return <div className="border-2 border-dashed border-ink/35 rounded-2xl p-4 text-sm text-ink/60">Add a commute destination to compare transit routes.</div>;
+    return <div className="border-2 border-dashed border-ink/35 rounded-2xl p-4 text-sm text-ink/60">Add a commute destination to compare routes.</div>;
   }
 
   const hasAnyRoute = propertiesWithCoordinates.some((property) => routesFor(routesByPropertyId, property.id).length > 0);
@@ -155,10 +156,10 @@ export default function GoogleTransitMap({
   return (
     <div className="space-y-3">
       {showMap && <div ref={containerRef} className="rounded-2xl overflow-hidden border-2 border-ink" style={{ height: 360 }} />}
-      {loading && <p className="text-xs text-ink/60">Checking transit routes…</p>}
+      {loading && <p className="text-xs text-ink/60">Checking routes…</p>}
       {!loading && !hasAnyRoute && (
         <div className="rounded-2xl border border-ink/15 bg-cream px-4 py-3 text-sm text-ink/65">
-          <span className="font-bold">Transit time unavailable.</span> Rae couldn’t verify this route, so it isn’t guessing.
+          <span className="font-bold">Route time unavailable.</span> Rae couldn’t verify this route, so it isn’t guessing.
         </div>
       )}
       {error && hasAnyRoute && <p className="text-xs font-semibold text-coral">{error}</p>}
@@ -173,7 +174,7 @@ export default function GoogleTransitMap({
                   <span className="w-2.5 h-2.5 rounded-full border border-ink" style={{ backgroundColor: PROPERTY_COLOR[index % PROPERTY_COLOR.length] }} />
                   <span className="truncate">{property.address?.split(',')[0] ?? `Option ${String.fromCharCode(65 + index)}`}</span>
                 </p>
-                {routes.length === 0 ? <p className="text-ink/60">Transit time unavailable</p> : (
+                {routes.length === 0 ? <p className="text-ink/60">Route time unavailable</p> : (
                   <ul className="space-y-1.5">
                     {routes.map((route, routeIndex) => (
                       <li key={`${route.label}-${routeIndex}`}>
@@ -192,7 +193,7 @@ export default function GoogleTransitMap({
         </div>
       )}
 
-      {hasAnyRoute && <p className="text-[11px] text-ink/45">Transit routes and times from Google Maps.</p>}
+      {hasAnyRoute && <p className="text-[11px] text-ink/45">Routes and times from Google Maps.</p>}
     </div>
   );
 }

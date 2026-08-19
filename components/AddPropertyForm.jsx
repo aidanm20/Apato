@@ -1,13 +1,131 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import RLButton from '@/components/RLButton';
+
+const ACCEPTED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 const TABS = [
   { key: 'link', label: 'Paste a Listing Link' },
-  { key: 'tracked_listing', label: 'Pick a Tracked Listing' },
+  { key: 'photo', label: 'Add a Photo' },
   { key: 'manual', label: 'Enter Manually' },
 ];
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      // reader.result is "data:<mediaType>;base64,<data>" — split off the
+      // prefix since the API wants mediaType and raw base64 separately.
+      const result = String(reader.result);
+      const data = result.slice(result.indexOf(',') + 1);
+      resolve({ mediaType: file.type, data });
+    };
+    reader.onerror = () => reject(reader.error ?? new Error('Could not read file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+// Dedupe on name+size+lastModified so dragging the same file in twice (or a
+// second picker pass that re-selects an already-added photo) doesn't add it
+// twice.
+function fileKey(file) {
+  return `${file.name}|${file.size}|${file.lastModified}`;
+}
+
+function addPhotoFiles(existing, incoming) {
+  const accepted = Array.from(incoming).filter((f) => ACCEPTED_PHOTO_TYPES.includes(f.type));
+  const seen = new Set(existing.map(fileKey));
+  const merged = [...existing];
+  for (const file of accepted) {
+    const key = fileKey(file);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(file);
+  }
+  return merged;
+}
+
+// A big, obviously-a-drop-target area (click or drag) with thumbnail
+// previews of everything queued so far, replacing the old bare <input
+// type=file> which gave no visual sense of "this is where photos go" and
+// silently replaced the selection instead of adding to it.
+function PhotoDropzone({ files, onChange }) {
+  const inputRef = useRef(null);
+  const [dragging, setDragging] = useState(false);
+  const previews = useMemo(() => files.map((file) => URL.createObjectURL(file)), [files]);
+
+  // Object URLs are only for this preview render — revoke the previous batch
+  // whenever the file list changes, and on unmount, so they don't leak.
+  useEffect(() => () => previews.forEach((url) => URL.revokeObjectURL(url)), [previews]);
+
+  function openPicker() {
+    inputRef.current?.click();
+  }
+
+  function handleDrop(e) {
+    e.preventDefault();
+    setDragging(false);
+    if (e.dataTransfer.files?.length) {
+      onChange(addPhotoFiles(files, e.dataTransfer.files));
+    }
+  }
+
+  function removeAt(index) {
+    onChange(files.filter((_, i) => i !== index));
+  }
+
+  return (
+    <div className="space-y-3">
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={openPicker}
+        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && openPicker()}
+        onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={handleDrop}
+        className={`flex flex-col items-center justify-center gap-2 text-center border-2 border-dashed rounded-xl px-4 py-8 cursor-pointer transition-colors ${
+          dragging ? 'border-signal bg-signal/10' : 'border-ink/40 hover:border-ink hover:bg-cream'
+        }`}
+      >
+        <span className="text-3xl" aria-hidden="true">📷</span>
+        <p className="text-sm font-semibold text-ink">Click to upload or drag photos here</p>
+        <p className="text-xs text-ink/60">JPG, PNG, WebP, or GIF — add as many as you have</p>
+        <input
+          ref={inputRef}
+          className="hidden"
+          type="file"
+          accept={ACCEPTED_PHOTO_TYPES.join(',')}
+          multiple
+          onChange={(e) => {
+            if (e.target.files?.length) onChange(addPhotoFiles(files, e.target.files));
+            e.target.value = ''; // allow re-selecting the same file later
+          }}
+        />
+      </div>
+
+      {files.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {files.map((file, i) => (
+            <div key={fileKey(file)} className="relative w-16 h-16 rounded-lg overflow-hidden border-2 border-ink">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={previews[i]} alt={file.name} className="w-full h-full object-cover" />
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); removeAt(i); }}
+                aria-label={`Remove ${file.name}`}
+                className="absolute top-0.5 right-0.5 w-4 h-4 flex items-center justify-center rounded-full bg-ink text-cream text-[10px] leading-none"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function AddPropertyForm({ comparisonId, onAdded }) {
   const [tab, setTab] = useState('link');
@@ -22,23 +140,13 @@ export default function AddPropertyForm({ comparisonId, onAdded }) {
   const [needsManualPaste, setNeedsManualPaste] = useState(false);
   const [linkNotice, setLinkNotice] = useState('');
 
-  // tracked tab state
-  const [trackedListings, setTrackedListings] = useState([]);
-  const [selectedTrackedId, setSelectedTrackedId] = useState('');
+  // photo tab state
+  const [photoFiles, setPhotoFiles] = useState([]);
 
   // manual tab state
   const [manualAddress, setManualAddress] = useState('');
   const [manualRent, setManualRent] = useState('');
   const [manualImageUrl, setManualImageUrl] = useState('');
-
-  useEffect(() => {
-    if (tab === 'tracked_listing' && trackedListings.length === 0) {
-      fetch('/api/listings')
-        .then((r) => r.json())
-        .then((data) => setTrackedListings(data.listings ?? []))
-        .catch(() => {});
-    }
-  }, [tab, trackedListings.length]);
 
   function resetLinkTab() {
     setSourceUrl('');
@@ -107,24 +215,31 @@ export default function AddPropertyForm({ comparisonId, onAdded }) {
     }
   }
 
-  async function handleTrackedSubmit() {
-    if (!selectedTrackedId) return;
+  async function handlePhotoSubmit() {
+    if (photoFiles.length === 0) return;
     setBusy(true);
     setError('');
     try {
-      const res = await fetch(`/api/comparisons/${comparisonId}/properties`, {
+      const images = await Promise.all(photoFiles.map(fileToBase64));
+
+      const createRes = await fetch(`/api/comparisons/${comparisonId}/properties`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          source: 'tracked_listing',
-          trackedListingId: selectedTrackedId,
-          nickname: nickname.trim() || undefined,
-        }),
+        body: JSON.stringify({ source: 'photo', nickname: nickname.trim() || undefined }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
-      onAdded(data.property);
-      setSelectedTrackedId('');
+      const created = await createRes.json();
+      if (!createRes.ok) throw new Error(created.error);
+
+      const extractRes = await fetch(`/api/comparisons/${comparisonId}/extract-photo`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ propertyId: created.property.id, images }),
+      });
+      const extracted = await extractRes.json();
+      if (!extractRes.ok) throw new Error(extracted.error);
+
+      onAdded(extracted.property);
+      setPhotoFiles([]);
       setNickname('');
     } catch (err) {
       setError(err.message);
@@ -228,25 +343,18 @@ export default function AddPropertyForm({ comparisonId, onAdded }) {
         </div>
       )}
 
-      {tab === 'tracked_listing' && (
+      {tab === 'photo' && (
         <div className="space-y-3">
-          <select
-            className={fieldClass()}
-            value={selectedTrackedId}
-            onChange={(e) => setSelectedTrackedId(e.target.value)}
-          >
-            <option value="">Select a tracked listing…</option>
-            {trackedListings.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.address_full} {l.units?.[0] ? `— $${l.units[0].price}` : ''}
-              </option>
-            ))}
-          </select>
-          {trackedListings.length === 0 && (
-            <p className="text-xs text-ink/60">No tracked listings yet — nothing here to pick from.</p>
+          <p className="text-xs text-ink/60">
+            Add every photo you have of the listing (screenshots, a flyer, a window sign) and
+            we&rsquo;ll pull the address, rent, and other details out of all of them together.
+          </p>
+          <PhotoDropzone files={photoFiles} onChange={setPhotoFiles} />
+          {photoFiles.length > 0 && (
+            <p className="text-xs text-ink/70">{photoFiles.length} photo{photoFiles.length > 1 ? 's' : ''} added</p>
           )}
-          <RLButton onClick={handleTrackedSubmit} disabled={busy || !selectedTrackedId}>
-            {busy ? 'Adding...' : 'Add listing'}
+          <RLButton onClick={handlePhotoSubmit} disabled={busy || photoFiles.length === 0}>
+            {busy ? 'Reading photos...' : 'Add listing'}
           </RLButton>
         </div>
       )}

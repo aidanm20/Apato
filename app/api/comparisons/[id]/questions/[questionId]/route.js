@@ -64,3 +64,28 @@ export async function PATCH(request, { params }) {
 
   return Response.json({ appliedFields, regenerated });
 }
+
+export async function DELETE(request, { params }) {
+  const { id: comparisonId, questionId } = await params;
+  const comparison = await authorizeComparison(comparisonId);
+  if (!comparison) {
+    return Response.json({ error: 'Not found' }, { status: 404 });
+  }
+
+  const { data: question } = await supabase
+    .from('questions')
+    .select('id, comparison_properties!inner(comparison_id)')
+    .eq('id', questionId)
+    .single();
+
+  if (!question || question.comparison_properties.comparison_id !== comparisonId) {
+    return Response.json({ error: 'Question not found in this comparison.' }, { status: 404 });
+  }
+
+  const { error } = await supabase.from('questions').delete().eq('id', questionId);
+  if (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+
+  return Response.json({ ok: true });
+}

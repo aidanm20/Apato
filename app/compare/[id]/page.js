@@ -17,6 +17,7 @@ const STATUS_CTA = {
 
 const SOURCE_LABEL = {
   link: 'Listing link',
+  photo: 'From photo',
   tracked_listing: 'Tracked listing',
   manual: 'Manual entry',
 };

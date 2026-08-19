@@ -1,14 +1,13 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import MapView from './LifestyleMap';
-import GoogleTransitMap from './GoogleTransitMap';
+import CommuteMap from './CommuteMap';
 import IconBadge from '@/components/IconBadge';
 import SelectDropdown from '@/components/SelectDropdown';
 import { COMMUTE_MODES, COMMUTE_MODE_LABEL } from '@/lib/commuteModes';
 import { AMENITY_CATEGORY_KEYWORDS, buildAmenityCategories } from '@/lib/amenityCategories';
 
-export default function LifestyleFit({ comparisonId, properties, profile, commuteByPropertyId }) {
+export default function LifestyleFit({ comparisonId, properties, profile }) {
   const hasWorkDestination = profile?.commute_lat != null && profile?.commute_lng != null;
   const destinationOptions = useMemo(() => {
     const personalized = buildAmenityCategories(profile).map((category) => ({
@@ -30,7 +29,12 @@ export default function LifestyleFit({ comparisonId, properties, profile, commut
 
   const initialDestination = hasWorkDestination ? 'work' : destinationOptions[0]?.type;
   const [exploring, setExploring] = useState(false);
-  const [mode, setMode] = useState(profile?.commute_mode || 'walk');
+  // profile.commute_mode can hold a stale value left over from before the
+  // current mode set (e.g. an old "mixed" option) — fall back to a known
+  // mode rather than passing an unroutable value straight to the map.
+  const [mode, setMode] = useState(
+    COMMUTE_MODES.includes(profile?.commute_mode) ? profile.commute_mode : 'walk'
+  );
   const [destinationType, setDestinationType] = useState(initialDestination);
   const [maxNearby, setMaxNearby] = useState(3);
   const destinationLabel = destinationOptions.find((option) => option.type === destinationType)?.label ?? 'Destination';
@@ -51,7 +55,7 @@ export default function LifestyleFit({ comparisonId, properties, profile, commut
           type="button"
           aria-expanded={exploring}
           onClick={() => setExploring((open) => !open)}
-          className="text-xs font-bold text-ink/60 hover:text-ink hover:underline"
+          className="text-xs font-semibold bg-cream-raised border-2 border-ink px-3.5 py-1.5 rounded-full hover:bg-cream"
         >
           {exploring ? 'Done exploring' : 'Explore more'}
         </button>
@@ -92,28 +96,15 @@ export default function LifestyleFit({ comparisonId, properties, profile, commut
         </div>
       )}
 
-      {mode === 'transit' ? (
-        <GoogleTransitMap
-          key={`${destinationType}:${maxNearby}`}
-          comparisonId={comparisonId}
-          properties={properties}
-          profile={profile}
-          destinationType={destinationType}
-          maxNearby={maxNearby}
-        />
-      ) : (
-        <MapView
-          key={`${mode}:${destinationType}:${maxNearby}`}
-          comparisonId={comparisonId}
-          properties={properties}
-          profile={profile}
-          commuteByPropertyId={commuteByPropertyId}
-          mode={mode}
-          destinationType={destinationType}
-          destinationLabel={destinationLabel}
-          maxNearby={maxNearby}
-        />
-      )}
+      <CommuteMap
+        key={`${mode}:${destinationType}:${maxNearby}`}
+        comparisonId={comparisonId}
+        properties={properties}
+        profile={profile}
+        mode={mode}
+        destinationType={destinationType}
+        maxNearby={maxNearby}
+      />
     </section>
   );
 }
