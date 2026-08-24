@@ -18,7 +18,7 @@ describe('requirement verification', () => {
 
     expect(questions).not.toContain('Does this specific unit have central air conditioning?');
     expect(questions).toContain('Does this specific unit include a dishwasher?');
-    expect(questions).toContain('When tested inside the main rooms, is cell reception reliable enough?');
+    expect(questions).toContain('Is cell reception reliable inside the main rooms?');
   });
 
   it('turns confirmed negative facts into conflicts instead of verification questions', () => {
@@ -30,7 +30,7 @@ describe('requirement verification', () => {
     const checks = selectedRequirementChecks(property, { avoid_conditions: ['No A/C'] });
 
     expect(checks).toEqual([
-      expect.objectContaining({ status: 'conflicts', message: 'Air conditioning is not available' }),
+      expect.objectContaining({ field: 'air_conditioning', status: 'conflicts', message: 'Air conditioning is not available' }),
     ]);
     expect(verificationQuestionsForProfile(property, { avoid_conditions: ['No A/C'] })).toEqual([]);
   });
@@ -62,7 +62,7 @@ describe('requirement verification', () => {
       }),
     ]);
     expect(verificationQuestionsForProfile(estimatedProperty, profile)).toContain(
-      'With the windows closed, is street or building noise clearly noticeable inside the unit during the day or evening?',
+      'Is street or building noise noticeable inside with the windows closed?',
     );
   });
 
@@ -75,6 +75,39 @@ describe('requirement verification', () => {
 
     expect(selectedRequirementChecks(property, { avoid_conditions: ['Busy or noisy street'] })).toEqual([
       expect.objectContaining({ status: 'conflicts', message: 'Street or building noise is a concern' }),
+    ]);
+  });
+
+  it('does not check the inverse shared-laundry answer when in-unit laundry is already required', () => {
+    const property = {
+      fact_states: {
+        laundry: { status: 'confirmed_present', value: 'shared', source: 'listing' },
+      },
+    };
+
+    expect(selectedRequirementChecks(property, {
+      must_haves: ['In-unit laundry'],
+      avoid_conditions: ['Shared laundry'],
+    })).toEqual([
+      expect.objectContaining({
+        label: 'In-unit laundry',
+        kind: 'must_have',
+        message: 'This listing has shared laundry',
+        status: 'conflicts',
+      }),
+    ]);
+  });
+
+  it('treats a walk-up dealbreaker as a direct elevator fact', () => {
+    expect(selectedRequirementChecks({ fact_states: {} }, {
+      avoid_conditions: ['Walk-up'],
+    })).toEqual([
+      expect.objectContaining({
+        field: 'elevator',
+        label: 'Walk-up',
+        question: 'Does this building have an elevator?',
+        status: 'unknown',
+      }),
     ]);
   });
 });

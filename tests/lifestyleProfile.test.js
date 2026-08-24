@@ -32,8 +32,22 @@ describe('home and lifestyle preferences', () => {
 
   it('keeps positive and negative tags on separate, focused pages', () => {
     expect(HOME_AVOID_OPTIONS.map((item) => item.label)).not.toContain('Outdoor space');
-    expect(HOME_AVOID_OPTIONS).toHaveLength(6);
+    expect(HOME_AVOID_OPTIONS.map((item) => item.label)).not.toContain('Shared laundry');
+    expect(HOME_AVOID_OPTIONS).toHaveLength(5);
     expect(HOME_WANT_OPTIONS).toHaveLength(6);
+  });
+
+  it('migrates the old negative shared-laundry question to the single in-unit laundry preference', () => {
+    expect(normalizeHomePreferences({ ratings: {
+      'Shared laundry': 'must_avoid',
+    } })).toEqual({ ratings: {
+      'In-unit laundry': 'must_have',
+    } });
+    expect(normalizeHomePreferences({ ratings: {
+      'Shared laundry': 'prefer_avoid',
+    } })).toEqual({ ratings: {
+      'In-unit laundry': 'nice_to_have',
+    } });
   });
 
   it('bounds optional lifestyle selections and creates cuisine-specific lookups', () => {
@@ -58,7 +72,7 @@ describe('home and lifestyle preferences', () => {
     expect(lifestyleGreetingLine({ lifestyle_preferences: {} })).toBeNull();
   });
 
-  it('keeps word-limited custom day-to-day choices without inventing unsupported scoring categories', () => {
+  it('keeps word-limited custom Vibe choices without inventing unsupported scoring categories', () => {
     const lifestyle = normalizeLifestylePreferences({
       interests: ['parks', 'other'],
       other_interest: 'public library pottery studio swimming pool community garden extra',

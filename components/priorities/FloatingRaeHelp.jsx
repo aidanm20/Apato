@@ -7,7 +7,7 @@ export default function FloatingRaeHelp({ comparisonId, section, tip, onOpen }) 
   const [showTip, setShowTip] = useState(false);
 
   useEffect(() => {
-    const key = `rentwise:rae-tip:${comparisonId}:${section}`;
+    const key = `Apato:rae-tip:${comparisonId}:${section}`;
     if (sessionStorage.getItem(key)) return undefined;
     const timer = window.setTimeout(() => {
       setShowTip(true);

@@ -38,7 +38,7 @@ export default function Home() {
                 <HandDrawnUnderline>Let&rsquo;s narrow it down.</HandDrawnUnderline>
               </h1>
               <p className="text-ink/75 max-w-md mb-10 text-lg leading-relaxed">
-                Compare the real cost, commute, and day-to-day fit before you decide.
+                Compare the real cost, commute, and vibe before you decide.
               </p>
 
               <div className="flex flex-col sm:flex-row gap-3">
@@ -59,7 +59,7 @@ export default function Home() {
             Finding apartments wasn&rsquo;t the problem. Choosing one is.
           </h2>
           <p className="text-base md:text-lg text-ink/70 leading-relaxed">
-            RentWise helps you compare the things that are hard to keep straight yourself,
+            Apato helps you compare the things that are hard to keep straight yourself,
             so you can make the call with more than a spreadsheet and a gut feeling.
           </p>
         </div>

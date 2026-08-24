@@ -4,6 +4,7 @@ import {
   computeMonthlyCosts,
   costLineItemsWithFallback,
   summarizeCosts,
+  utilityCostBreakdown,
 } from '@/lib/costEngine';
 
 describe('costEngine characterization', () => {
@@ -75,6 +76,22 @@ describe('costEngine characterization', () => {
     expect(items).toContainEqual(expect.objectContaining({
       label: 'Heat', source: 'needs_confirmation', amount_min: null, amount_max: null,
     }));
+  });
+
+  it('refreshes a generic utility row and exposes the utilities included in rent', () => {
+    const items = costLineItemsWithFallback({
+      rent: 2850,
+      utilities_included: { heat: true, hot_water: true, internet: true },
+    }, {}, [
+      { category: 'monthly', label: 'Rent', source: 'listed', amount_min: 2850, amount_max: 2850 },
+      { category: 'monthly', label: 'Utilities', source: 'needs_confirmation', amount_min: null, amount_max: null },
+    ]);
+    const utilities = utilityCostBreakdown(items);
+
+    expect(items).not.toContainEqual(expect.objectContaining({ label: 'Utilities' }));
+    expect(utilities.includedLabels).toEqual(['Heat', 'Hot Water', 'Internet']);
+    expect(utilities.hasUnknown).toBe(true);
+    expect(utilities.hasPaid).toBe(false);
   });
 
   it('adds unresolved needs-based costs only when the profile requires them', () => {

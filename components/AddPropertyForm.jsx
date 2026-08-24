@@ -7,7 +7,7 @@ const ACCEPTED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gi
 
 const TABS = [
   { key: 'link', label: 'Paste a Listing Link' },
-  { key: 'photo', label: 'Add a Photo' },
+  { key: 'photo', label: 'Add a Screenshot' },
   { key: 'manual', label: 'Enter Manually' },
 ];
 
@@ -90,8 +90,8 @@ function PhotoDropzone({ files, onChange }) {
         }`}
       >
         <span className="text-3xl" aria-hidden="true">📷</span>
-        <p className="text-sm font-semibold text-ink">Click to upload or drag photos here</p>
-        <p className="text-xs text-ink/60">JPG, PNG, WebP, or GIF — add as many as you have</p>
+        <p className="text-sm font-semibold text-ink">Click to upload or drag screenshots of listings here</p>
+        <p className="text-xs text-ink/60">JPG, PNG, WebP</p>
         <input
           ref={inputRef}
           className="hidden"
@@ -127,7 +127,7 @@ function PhotoDropzone({ files, onChange }) {
   );
 }
 
-export default function AddPropertyForm({ comparisonId, onAdded }) {
+export default function AddPropertyForm({ comparisonId, onAdded, onCollapse }) {
   const [tab, setTab] = useState('link');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -279,7 +279,14 @@ export default function AddPropertyForm({ comparisonId, onAdded }) {
 
   return (
     <div className="border-2 border-ink rounded-2xl bg-cream-raised p-5">
-      <p className="text-xs uppercase tracking-wide text-ink/60 font-bold mb-3">Add a listing</p>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <p className="text-xs uppercase tracking-wide text-ink/60 font-bold">Add a listing</p>
+        {onCollapse && (
+          <button type="button" onClick={onCollapse} className="text-xs font-bold text-ink/55 underline decoration-2 underline-offset-4 hover:text-ink">
+            Close
+          </button>
+        )}
+      </div>
       <div className="flex gap-2 mb-4 flex-wrap">
         {TABS.map((t) => (
           <button

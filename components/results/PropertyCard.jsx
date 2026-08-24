@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { PROPERTY_COLOR } from '@/lib/chartColors';
+import ListingTitleLink from '@/components/ListingTitleLink';
 import { propertyLabel } from '@/lib/propertyLabel';
 
 function shortAddress(address) {
@@ -23,7 +24,7 @@ function strengthLabel(value, commute) {
   const clean = cleanInternalLabel(value);
   const minutes = durationOf(commute);
   if (/commute|transit|travel/i.test(clean)) return minutes != null ? 'This option keeps your commute relatively short.' : null;
-  if (/day-to-day|lifestyle/i.test(clean)) return 'This option fits your lifestyle.';
+  if (/vibe|day-to-day|lifestyle/i.test(clean)) return 'This option fits your vibe.';
   if (/monthly affordability|lowest.*rent|lower.*cost|advertised rent/i.test(clean)) return 'This option is easier on your monthly budget.';
   if (/move-in affordability|upfront/i.test(clean)) return 'This option needs less cash up front.';
   if (/space|size|sq ft/i.test(clean)) return 'This option gives you more space.';
@@ -80,15 +81,15 @@ function AnimatedScore({ value, animate, revealKey, delay = 0 }) {
   );
 }
 
-function CrownBadge({ rank, animate, tied = false }) {
+export function CrownBadge({ rank, animate, tied = false, compact = false }) {
   if (!tied && rank !== 1 && rank !== 2) return null;
   const best = rank === 1;
   return (
-    <div className="absolute -left-2 -top-7 z-20 flex items-center gap-1.5">
+    <div className={compact ? 'flex shrink-0 items-center' : 'absolute -left-2 -top-7 z-20 flex items-center gap-1.5'}>
       <span
         role="img"
         aria-label={tied ? 'Too close to call' : best ? 'Best fit' : 'Strong alternative'}
-        className={`grid h-14 w-14 -rotate-6 place-items-center rounded-full border-4 border-white shadow-[0_4px_10px_rgba(21,22,27,0.24)] ${animate ? 'results-crown-drop' : ''}`}
+        className={`grid ${compact ? 'h-10 w-10 border-2' : 'h-14 w-14 border-4'} -rotate-6 place-items-center rounded-full border-white shadow-[0_4px_10px_rgba(21,22,27,0.24)] ${animate ? 'results-crown-drop' : ''}`}
         style={{ backgroundColor: tied ? '#F8EFCB' : best ? '#F4C84A' : '#D7DBE3' }}
       >
         {tied ? (
@@ -98,7 +99,7 @@ function CrownBadge({ rank, animate, tied = false }) {
             <path d="M19 13h6M19 17h6" strokeWidth="2.2" />
           </svg>
         ) : (
-          <svg aria-hidden="true" viewBox="0 0 32 32" className="h-8 w-8" fill="none">
+            <svg aria-hidden="true" viewBox="0 0 32 32" className={compact ? 'h-6 w-6' : 'h-8 w-8'} fill="none">
             <path d="M5 10.5 11.2 16 16 7l4.8 9L27 10.5l-2.2 13H7.2L5 10.5Z" fill="var(--color-ink)" stroke="var(--color-ink)" strokeLinejoin="round" strokeWidth="1.5" />
             <path d="M8 20.5h16" stroke={best ? '#F4C84A' : '#D7DBE3'} strokeLinecap="round" strokeWidth="2" />
           </svg>
@@ -198,9 +199,11 @@ export default function PropertyCard({
             {optionLetter}
           </span>
           <div className="min-w-0">
-            <h2 className={`font-display font-extrabold leading-tight text-ink ${nickname ? 'text-xl' : 'text-lg'}`}>
-              {nickname || shortAddress(address)}
-            </h2>
+            <ListingTitleLink property={property}>
+              <h2 className={`inline font-display font-extrabold leading-tight text-ink ${nickname ? 'text-xl' : 'text-lg'}`}>
+                {nickname || shortAddress(address)}
+              </h2>
+            </ListingTitleLink>
             {nickname && address && (
               <p className="mt-1 text-xs font-semibold leading-snug text-ink/55">
                 {address}

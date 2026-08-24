@@ -109,7 +109,7 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
     };
 
     // These fields are available after migration 0009+. Omit them when an
-    // older Rental Case row came from a schema that does not expose them yet.
+    // older Shortlist row came from a schema that does not expose them yet.
     const optionalFields = {
       deposit_rule: form.deposit_rule,
       extraction_evidence: property.extraction_evidence ?? {},
@@ -402,18 +402,16 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
             </div>
           )}
 
-          {!property.user_confirmed && (
-            <div className="mt-4">
-              {saveError && (
-                <p role="alert" className="mb-3 text-sm text-coral font-semibold">
-                  {saveError}
-                </p>
-              )}
-              <RLButton onClick={handleConfirm} disabled={saving} size="md">
-                {saving ? 'Saving...' : 'Confirm this is correct'}
-              </RLButton>
-            </div>
-          )}
+          <div className="mt-4">
+            {saveError && (
+              <p role="alert" className="mb-3 text-sm text-coral font-semibold">
+                {saveError}
+              </p>
+            )}
+            <RLButton onClick={handleConfirm} disabled={saving} size="md">
+              {saving ? 'Saving...' : property.user_confirmed ? 'Save changes' : 'Confirm this is correct'}
+            </RLButton>
+          </div>
         </div>
       )}
     </div>

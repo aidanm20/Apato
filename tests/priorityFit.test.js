@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computePriorityFit, commuteFitScore, monthlyAffordabilityScore } from '@/lib/priorityFit';
+import { computePriorityFit, commuteFitScore, labelForDimension, monthlyAffordabilityScore } from '@/lib/priorityFit';
 
 const properties = [
   { id: 'A', label: 'A', missing_fields: [], fact_states: {} },
@@ -58,6 +58,50 @@ describe('unified priority scoring', () => {
     expect(scores.A.score_modifiers.filter((item) => item.status === 'conflicts')).toHaveLength(3);
   });
 
+  it('counts a positive and legacy negative laundry answer once using the must-have', () => {
+    const withSharedLaundry = properties.map((property) => ({
+      ...property,
+      fact_states: { laundry: { status: 'confirmed_present', value: 'shared' } },
+    }));
+    const scores = computePriorityFit(withSharedLaundry, {
+      must_haves: ['In-unit laundry'],
+      avoid_conditions: ['Shared laundry'],
+    }, context());
+
+    expect(scores.A.score_modifiers).toEqual([
+      expect.objectContaining({
+        requirement_id: 'home:field_laundry',
+        type: 'firm',
+        label: 'This listing has shared laundry, so it doesn’t meet your in-unit laundry must-have',
+        evidence: 'This listing has shared laundry',
+        nominal_amount: -20,
+        applied_amount: -20,
+        status: 'conflicts',
+      }),
+    ]);
+    expect(scores.A.nominal_penalty).toBe(-20);
+    expect(scores.A.applied_penalty).toBe(-20);
+  });
+
+  it('keeps a legacy shared-laundry-only dealbreaker when there is no positive laundry answer', () => {
+    const withSharedLaundry = properties.map((property) => ({
+      ...property,
+      fact_states: { laundry: { status: 'confirmed_present', value: 'shared' } },
+    }));
+    const scores = computePriorityFit(withSharedLaundry, {
+      avoid_conditions: ['Shared laundry'],
+    }, context());
+
+    expect(scores.A.score_modifiers).toEqual([
+      expect.objectContaining({
+        type: 'dealbreaker',
+        label: 'Only shared laundry is available, which conflicts with your shared laundry dealbreaker',
+        nominal_amount: -30,
+        applied_amount: -30,
+      }),
+    ]);
+  });
+
   it('does not guess on an unknown firm requirement', () => {
     const scores = computePriorityFit(properties, {
       structured_requirements: [{ id: 'dishwasher', field: 'dishwasher', kind: 'requirement', strength: 'firm', desired_value: true, label: 'Dishwasher', exceptions: [] }],
@@ -82,7 +126,7 @@ describe('unified priority scoring', () => {
     expect(scores.B.dims.monthly_affordability.included).toBe(true);
   });
 
-  it('lets Day-to-day importance change the base score and ranking while cuisine stays a bonus', () => {
+  it('lets Vibe importance change the base score and ranking while cuisine stays a bonus', () => {
     const shared = context({
       costSummaryByPropertyId: { A: { monthlyMax: 3500 }, B: { monthlyMax: 2500 } },
       vibeFitsByPropertyId: {
@@ -108,6 +152,29 @@ describe('unified priority scoring', () => {
     expect(scores.B.dims.commute.included).toBe(false);
     expect(scores.A.dims.commute.impact).toBe(0);
     expect(scores.A.dims.space).toBeUndefined();
+  });
+
+  it('counts a transit commute only once and keeps the merged dimension named Commute', () => {
+    const scores = computePriorityFit(properties, {
+      monthly_budget: 3200,
+      commute_destination_address: 'Work',
+      commute_mode: 'transit',
+      priorities: [{ dimension: 'Transit commute', weight: 5 }],
+    }, context({
+      commuteByPropertyId: {
+        A: { durationMinutes: 40, mode: 'transit_google' },
+        B: { durationMinutes: 20, mode: 'transit_google' },
+      },
+      amenityCategories: [{ key: 'transit_station', type: 'transit_station', label: 'Transit', weight: 5, source: 'priority' }],
+      amenitiesByPropertyId: {
+        A: { transit_station: [{ lat: 40.1, lng: -73.9 }] },
+        B: { transit_station: [{ lat: 40.2, lng: -73.8 }] },
+      },
+    }));
+
+    expect(labelForDimension('commute', scores.A.dims)).toBe('Commute');
+    expect(scores.A.dims.amenity_transit_station).toBeUndefined();
+    expect(scores.B.dims.amenity_transit_station).toBeUndefined();
   });
 
   it('supports progressive monthly scoring and optional commute targets', () => {

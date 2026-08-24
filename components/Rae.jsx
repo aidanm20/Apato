@@ -33,7 +33,7 @@ const EXPRESSIONS = {
   },
 };
 
-// Rae, the RentWise mascot — placeholder pending a real illustration pass:
+// Rae, the Apato mascot — placeholder pending a real illustration pass:
 // a plain rounded square with a face. Deliberately simple so it doesn't
 // pretend to be finished art.
 export default function Rae({

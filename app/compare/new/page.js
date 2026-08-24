@@ -109,7 +109,7 @@ function TaskChoiceScreen() {
         </div>
 
         <Link href="/account" className="inline-block mt-8 text-sm font-semibold text-signal hover:underline">
-          I already have a Rental Case
+          I already have a Shortlist
         </Link>
       </div>
     </main>
@@ -139,8 +139,13 @@ function ImportFlow({ mode, existingId }) {
   const router = useRouter();
   const copy = MODE_COPY[mode];
   const [comparisonId, setComparisonId] = useState(null);
+  const [comparisonStatus, setComparisonStatus] = useState(null);
   const [properties, setProperties] = useState([]);
   const [initError, setInitError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [listingsDirty, setListingsDirty] = useState(false);
+  const [returningToResults, setReturningToResults] = useState(false);
+  const [addFormOpen, setAddFormOpen] = useState(!existingId);
   const createdRef = useRef(false);
 
   useEffect(() => {
@@ -153,7 +158,9 @@ function ImportFlow({ mode, existingId }) {
         .then((data) => {
           if (data.error) throw new Error(data.error);
           setComparisonId(data.comparison.id);
+          setComparisonStatus(data.comparison.status);
           setProperties(data.properties ?? []);
+          setAddFormOpen(data.comparison.status !== 'generated');
         })
         .catch((err) => setInitError(err.message));
       return;
@@ -168,12 +175,17 @@ function ImportFlow({ mode, existingId }) {
       .then((data) => {
         if (data.error) throw new Error(data.error);
         setComparisonId(data.comparison.id);
+        setComparisonStatus(data.comparison.status);
       })
       .catch((err) => setInitError(err.message));
   }, [existingId, mode]);
 
   function handleAdded(property) {
     setProperties((prev) => [...prev, property]);
+    if (comparisonStatus === 'generated') {
+      setListingsDirty(true);
+      setAddFormOpen(false);
+    }
   }
 
   async function handleSaveProperty(propertyId, fields) {
@@ -186,22 +198,55 @@ function ImportFlow({ mode, existingId }) {
     if (!res.ok) throw new Error(data.error || 'Could not save this listing.');
 
     setProperties((prev) => prev.map((p) => (p.id === propertyId ? data.property : p)));
+    if (comparisonStatus === 'generated') setListingsDirty(true);
     return data.property;
   }
 
   async function handleDeleteProperty(propertyId) {
-    await fetch(`/api/comparisons/${comparisonId}/properties/${propertyId}`, { method: 'DELETE' });
-    setProperties((prev) => prev.filter((p) => p.id !== propertyId));
+    setActionError('');
+    try {
+      const response = await fetch(`/api/comparisons/${comparisonId}/properties/${propertyId}`, { method: 'DELETE' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not remove this listing.');
+      setProperties((prev) => prev.filter((p) => p.id !== propertyId));
+      if (comparisonStatus === 'generated') setListingsDirty(true);
+    } catch (error) {
+      setActionError(error.message);
+    }
+  }
+
+  async function handlePrimaryAction() {
+    if (comparisonStatus !== 'generated') {
+      router.push(`/compare/${comparisonId}/priorities`);
+      return;
+    }
+    if (!listingsDirty) {
+      router.push(`/compare/${comparisonId}/results`);
+      return;
+    }
+
+    setReturningToResults(true);
+    setActionError('');
+    try {
+      const response = await fetch(`/api/comparisons/${comparisonId}/generate`, { method: 'POST' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not update the comparison.');
+      router.push(`/compare/${comparisonId}/results`);
+    } catch (error) {
+      setActionError(error.message);
+      setReturningToResults(false);
+    }
   }
 
   const canContinue =
     properties.length >= copy.min && properties.every((p) => p.user_confirmed);
+  const hasResults = comparisonStatus === 'generated';
 
   if (initError) {
     return (
       <main className="min-h-screen px-6 py-10 max-w-3xl mx-auto">
         <p className="text-sm text-ink bg-coral/15 border-2 border-coral rounded-2xl px-4 py-3">
-          Couldn&rsquo;t start a Rental Case: {initError}
+          Couldn&rsquo;t start a Shortlist: {initError}
         </p>
       </main>
     );
@@ -225,7 +270,8 @@ function ImportFlow({ mode, existingId }) {
         <StepNav
           comparisonId={comparisonId}
           currentIndex={0}
-          furthestIndex={canContinue ? furthestStepIndex('draft') : 0}
+          furthestIndex={hasResults ? furthestStepIndex('generated') : canContinue ? furthestStepIndex('draft') : 0}
+          prioritiesComplete={hasResults}
         />
       )}
 
@@ -252,13 +298,30 @@ function ImportFlow({ mode, existingId }) {
 
       {comparisonId && properties.length < copy.max && (
         <div className="mb-6">
-          <AddPropertyForm comparisonId={comparisonId} onAdded={handleAdded} />
+          {hasResults && !addFormOpen ? (
+            <button
+              type="button"
+              onClick={() => setAddFormOpen(true)}
+              className="flex w-full items-center justify-between rounded-2xl border-2 border-ink bg-cream-raised px-5 py-4 text-left font-display font-bold transition-transform hover:-translate-y-0.5 hover:shadow-[var(--shadow-sticker-sm)]"
+              aria-expanded="false"
+            >
+              <span>Add a listing</span>
+              <span className="text-xl leading-none" aria-hidden="true">+</span>
+            </button>
+          ) : (
+            <AddPropertyForm
+              comparisonId={comparisonId}
+              onAdded={handleAdded}
+              onCollapse={hasResults ? () => setAddFormOpen(false) : undefined}
+            />
+          )}
         </div>
       )}
 
+      {actionError && <p role="alert" className="mb-4 rounded-xl border-2 border-coral bg-white px-4 py-3 text-sm font-semibold text-coral">{actionError}</p>}
       <div className="flex items-center gap-4">
-        <RLButton disabled={!canContinue} onClick={() => router.push(`/compare/${comparisonId}/priorities`)}>
-          Continue
+        <RLButton disabled={!canContinue || returningToResults} onClick={handlePrimaryAction}>
+          {returningToResults ? 'Updating comparison…' : hasResults && listingsDirty ? 'Save & update results' : hasResults ? 'Back to results' : 'Continue'}
         </RLButton>
         <p className="text-sm text-ink/60">
           {properties.length}/{copy.max} added

@@ -16,7 +16,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "RentWise",
+  title: "Apato",
   description: "Compare the properties you've already found — costs, commute, and fit for your real life.",
 };
 
@@ -34,14 +34,14 @@ export default function RootLayout({
         <header className="sticky top-0 z-40 bg-cream/95 backdrop-blur border-b-2 border-ink">
           <div className="flex items-center justify-between px-6 py-3.5 max-w-6xl mx-auto">
             <Link href="/" className="font-display font-extrabold text-lg tracking-tight text-ink">
-              RentWise
+              Apato
             </Link>
             <div className="flex items-center gap-3">
               <Link
                 href="/account"
                 className="hidden sm:inline-block text-center border-2 border-ink text-ink text-sm font-bold px-4 py-2 rounded-full hover:bg-cream-raised transition-colors"
               >
-                Rental Cases
+                My Shortlists
               </Link>
               <AuthWidget />
             </div>

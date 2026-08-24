@@ -1,5 +1,5 @@
 ---
-target: Whole RentWise flow (home, task chooser, import, wizard, profile, results)
+target: Whole Apato flow (home, task chooser, import, wizard, profile, results)
 total_score: 25
 max_score: 40
 na_heuristics: 
@@ -30,7 +30,7 @@ Both heuristics 7 and 10 apply on this Operate-mode flow (not a landing page), s
 
 ## Design Specificity Verdict
 
-**LLM assessment**: Partially authored, partially generic underneath a genuinely specific skin. Rae, the sticker-shadow vocabulary, the blob SVGs, and the wizard's per-question full-screen pages are bespoke and copy-specific — they couldn't be dropped onto another product unchanged. But past `PropertyEditor.jsx`, `AIAgentPanel.jsx`, `CostComparison.jsx`, and `LifestyleFit.jsx`, the system reverts to generic SaaS-dashboard patterns (dense field grids, plain `border rounded-xl`, `text-lg font-semibold`) with only color tokens swapped in. The front door is RentWise-specific; the results engine room is a re-skinned spreadsheet app wearing a RentWise sticker.
+**LLM assessment**: Partially authored, partially generic underneath a genuinely specific skin. Rae, the sticker-shadow vocabulary, the blob SVGs, and the wizard's per-question full-screen pages are bespoke and copy-specific — they couldn't be dropped onto another product unchanged. But past `PropertyEditor.jsx`, `AIAgentPanel.jsx`, `CostComparison.jsx`, and `LifestyleFit.jsx`, the system reverts to generic SaaS-dashboard patterns (dense field grids, plain `border rounded-xl`, `text-lg font-semibold`) with only color tokens swapped in. The front door is Apato-specific; the results engine room is a re-skinned spreadsheet app wearing a Apato sticker.
 
 **Deterministic scan**: `detect.mjs` ran clean structurally (exit 2 = advisory findings present, not a crash) across all 33 targeted files. Two advisory findings, both inside the very components Assessment A flagged as inconsistent:
 - `components/results/LifestyleMap.jsx:246` — an undocumented `rgba(0,0,0,0.15)` shadow on a map marker, outside the DESIGN.md palette.
@@ -46,7 +46,7 @@ The wizard — the actual point of this redesign — is the strongest thing in t
 
 ## What's Working
 
-1. **The wizard step composition** (`chat/page.js`'s `WizardStep`) is the strongest execution of the brand: icon badge, underline headline, Rae's one-liner, chip/text input, and a skip link deliberately styled as low-commitment plain text per DESIGN.md's own rule. This is a screen that could only be RentWise.
+1. **The wizard step composition** (`chat/page.js`'s `WizardStep`) is the strongest execution of the brand: icon badge, underline headline, Rae's one-liner, chip/text input, and a skip link deliberately styled as low-commitment plain text per DESIGN.md's own rule. This is a screen that could only be Apato.
 2. **`PropertyCard.jsx`'s progressive disclosure** (collapsed summary → expanded detail) correctly matches "density reserved for results" while keeping the initial comparison view scannable.
 3. **`RLButton.jsx`'s press-state mechanics** — the sticker shadow compressing 4px → 2px → 0 on active — makes the "sticker" metaphor feel physically true rather than purely decorative.
 

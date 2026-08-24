@@ -12,7 +12,7 @@ function loadGoogleMaps() {
   if (mapsLoader) return mapsLoader;
 
   mapsLoader = new Promise((resolve, reject) => {
-    const existing = document.querySelector('script[data-rentwise-google-maps]');
+    const existing = document.querySelector('script[data-Apato-google-maps]');
     if (existing) {
       existing.addEventListener('load', () => resolve(window.google?.maps ?? null), { once: true });
       existing.addEventListener('error', reject, { once: true });
@@ -22,7 +22,7 @@ function loadGoogleMaps() {
     script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(GOOGLE_MAPS_KEY)}&v=weekly`;
     script.async = true;
     script.defer = true;
-    script.dataset.rentwiseGoogleMaps = 'true';
+    script.dataset.ApatoGoogleMaps = 'true';
     script.onload = () => resolve(window.google?.maps ?? null);
     script.onerror = reject;
     document.head.appendChild(script);

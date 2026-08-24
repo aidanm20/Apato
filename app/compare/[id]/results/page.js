@@ -9,6 +9,7 @@ import PriorityFit from '@/components/results/PriorityFit';
 import LifestyleFit from '@/components/results/LifestyleFit';
 import VibeFit from '@/components/results/VibeFit';
 import OpenQuestions from '@/components/results/OpenQuestions';
+import SharedFeedback from '@/components/results/SharedFeedback';
 import AIAgentPanel from '@/components/results/AIAgentPanel';
 import StepNav from '@/components/StepNav';
 import RaeSays from '@/components/RaeSays';
@@ -17,7 +18,6 @@ import Blob from '@/components/Blob';
 import { HandDrawnUnderline } from '@/components/VisualPrimitives';
 import { furthestStepIndex } from '@/lib/steps';
 import { resultsVersion } from '@/lib/resultsInsights';
-import { propertyLabel } from '@/lib/propertyLabel';
 
 function normalizePreviewScores(scores, baseScores) {
   return Object.fromEntries(Object.entries(scores ?? {}).map(([propertyId, score]) => [propertyId, {
@@ -43,14 +43,14 @@ function rowSummary(row, propertyId, tradeoff = false) {
     if (row.id === 'commute') return 'The trade-off is a longer commute.';
     if (row.id === 'movein_affordability') return 'The trade-off is a higher move-in cost.';
     if (row.id === 'space') return 'The trade-off is less space.';
-    if (row.id === 'day_to_day') return 'The trade-off is a weaker lifestyle fit.';
+    if (row.id === 'day_to_day') return 'The trade-off is a weaker vibe.';
     return `The trade-off is a weaker fit for ${row.label.toLowerCase()}.`;
   }
   if (row.id === 'monthly_affordability') return 'This option wins on lower monthly costs.';
   if (row.id === 'commute') return 'This option wins on a shorter commute.';
   if (row.id === 'movein_affordability') return 'This option wins on lower move-in costs.';
   if (row.id === 'space') return 'This option gives you more space.';
-  if (row.id === 'day_to_day') return 'This option fits your lifestyle better.';
+  if (row.id === 'day_to_day') return 'This option fits your vibe better.';
   return `This option is stronger on ${row.label.toLowerCase()}.`;
 }
 
@@ -96,7 +96,7 @@ async function fetchResults(comparisonId) {
 
 function revealFor(json, comparisonId) {
   const scoreVersion = resultsVersion(json?.scoresByPropertyId ?? {});
-  const key = `rentwise:results-reveal:${comparisonId}:${scoreVersion}`;
+  const key = `Apato:results-reveal:${comparisonId}:${scoreVersion}`;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   return { key, play: !reduced && !sessionStorage.getItem(key) };
 }
@@ -186,7 +186,7 @@ export default function ResultsPage() {
 
   const hasScores = Object.keys(baseScores).length > 0;
   const version = hasScores ? `${id}:${resultsVersion(baseScores)}` : null;
-  const revealStorageKey = version ? `rentwise:results-reveal:${version}` : null;
+  const revealStorageKey = version ? `Apato:results-reveal:${version}` : null;
 
   useEffect(() => {
     if (!playReveal || (data?.properties?.length ?? 0) > 1 || !revealStorageKey) return undefined;
@@ -318,9 +318,6 @@ export default function ResultsPage() {
   const cardGridCols = isSingle ? 'max-w-md mx-auto' : data.properties.length >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2';
   const suppressCrowns = Boolean(data.needsScoringUpgrade || upgradingScores);
   const rankByPropertyId = Object.fromEntries((insights?.ranking ?? []).map((item) => [item.propertyId, item.rank]));
-  const alphabeticalProperties = [...data.properties].sort((left, right) => (
-    propertyLabel(left, '').localeCompare(propertyLabel(right, ''), undefined, { sensitivity: 'base' })
-  ));
   const take = insights?.isTopTie ? insights.deterministicTake : preview ? insights?.deterministicTake : data.comparison.results_take ?? insights?.deterministicTake;
 
   return (
@@ -368,12 +365,11 @@ export default function ResultsPage() {
 
         <section>
           <div className={`grid grid-cols-1 ${cardGridCols} gap-4`}>
-            {alphabeticalProperties.map((property, displayIndex) => {
-              const originalIndex = data.properties.findIndex((item) => item.id === property.id);
+            {data.properties.map((property, originalIndex) => {
               const rank = rankByPropertyId[property.id] ?? null;
               const summary = cardSummary(insights, property.id, data.properties, activeCostSummary, activeCommute);
               return (
-                <div key={property.id} className={`${playReveal ? 'results-card-reveal' : ''} h-full transition-all duration-200`} style={playReveal ? { animationDelay: `${300 + displayIndex * 140}ms` } : undefined}>
+                <div key={property.id} className={`${playReveal ? 'results-card-reveal' : ''} h-full transition-all duration-200`} style={playReveal ? { animationDelay: `${300 + originalIndex * 140}ms` } : undefined}>
                   <PropertyCard property={property} index={originalIndex} costLineItems={activeCosts[property.id]} costSummary={activeCostSummary[property.id]} score={activeScores[property.id]} commute={activeCommute[property.id]} isBestFit={!isSingle && !insights?.isTopTie && !suppressCrowns && rank === 1} rank={suppressCrowns ? null : rank} isTopTie={Boolean(insights?.isTopTie && insights.tieGroup?.includes(property.id))} animateScore={playReveal} revealKey={version} scoreDelay={520 + originalIndex * 140} summaryStrength={summary.strength} summaryTradeoff={summary.tradeoff} summaryUnknown={summary.unknown} onSeeWhy={() => document.getElementById('priority-fit')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
                 </div>
               );
@@ -388,6 +384,7 @@ export default function ResultsPage() {
         )}
         <VibeFit properties={data.properties} profile={data.profile} amenitiesByPropertyId={data.amenitiesByPropertyId} scoresByPropertyId={activeScores} />
         <OpenQuestions comparisonId={id} properties={data.properties} profile={data.profile} questionsByPropertyId={data.questionsByPropertyId} insights={insights} onQuestionsChanged={load} onEditUtilities={editUtilities} onPreviewTradeoff={handlePreviewTradeoff} previewing={previewing} />
+        <SharedFeedback feedback={data.sharedFeedback} properties={data.properties} questionsByPropertyId={data.questionsByPropertyId} />
         <AIAgentPanel comparisonId={id} />
       </div>
     </main>

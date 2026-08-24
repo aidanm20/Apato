@@ -40,7 +40,7 @@ function advantageHeadline(item, relative) {
   if (kind === 'grocery') return `${prefix} groceries nearby`;
   if (kind === 'cafe') return `${prefix} cafés nearby`;
   if (kind === 'fitness') return `${prefix} fitness nearby`;
-  return item?.label ? `${prefix} ${item.label.toLowerCase()}` : 'A similar day-to-day fit';
+  return item?.label ? `${prefix} ${item.label.toLowerCase()}` : 'A similar vibe';
 }
 
 function meaningfulCategoryKeys(vibes, propertyCount) {
@@ -106,7 +106,7 @@ function raeSummary(vibes, advantages) {
   const averages = vibes.map(averagePrimaryScore).filter((score) => score != null);
   const close = averages.length > 1 && Math.max(...averages) - Math.min(...averages) <= 12;
   const intro = close ? 'These are pretty close. ' : '';
-  if (clauses.length === 1) return `${intro}${clauses[0]}; the other day-to-day differences are small.`;
+  if (clauses.length === 1) return `${intro}${clauses[0]}; the other vibe differences are small.`;
   return `${intro}${clauses.slice(0, -1).join('; ')}; ${clauses.at(-1)}.`;
 }
 
@@ -198,7 +198,7 @@ function googleMapsHref(place) {
   const params = new URLSearchParams({
     api: '1',
     query: location,
-    utm_source: 'rentwise',
+    utm_source: 'Apato',
     utm_campaign: 'place_details_search',
   });
   const placeId = raw.place_id ?? raw.placeId;
@@ -298,7 +298,7 @@ export default function VibeFit({ properties, profile, amenitiesByPropertyId, sc
     <section className="relative mt-4 bg-cream-raised border-2 border-ink rounded-2xl px-5 pb-5 pt-5">
       <IconBadge icon="heart" color="coral" size={58} sticker className="absolute -top-4 left-5 rotate-3" />
       <div className="flex items-center min-h-8 pl-16 mb-1">
-        <h2 className="font-display font-bold text-xl">Day-to-day fit</h2>
+        <h2 className="font-display font-bold text-xl">Vibe</h2>
       </div>
       {basedOn.length > 0 && <p className="text-sm text-ink/55 mb-4">Based on: {basedOn.join(' · ')}</p>}
 

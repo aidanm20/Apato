@@ -92,7 +92,7 @@ describe('wizard profile persistence', () => {
     });
   });
 
-  it('stores the four-bucket home board and Daily life answers', () => {
+  it('stores the four-bucket home board and Vibe answers', () => {
     const updates = updatesFromWizardAnswers({
       home_priorities: {
         ratings: {
@@ -113,7 +113,7 @@ describe('wizard profile persistence', () => {
     expect(updates.must_haves).toEqual(['Air conditioning']);
     expect(updates.avoid_conditions).toEqual(['Walk-up']);
     expect(updates.home_preferences.ratings).toMatchObject({
-      'Shared laundry': 'prefer_avoid',
+      'In-unit laundry': 'nice_to_have',
       'Outdoor space': 'nice_to_have',
     });
     expect(updates.lifestyle_preferences).toEqual({
@@ -186,7 +186,7 @@ describe('wizard profile persistence', () => {
 
   it('round-trips budget and commute importance without a commute-time target', () => {
     const answers = {
-      budget: { maximum: 3100, comfortable: 2800, moveIn: 6000, importance: 5, context: '' },
+      budget: { maximum: 3100, comfortable: 2800, moveIn: 6000, importance: 5, moveInImportance: 2, context: '' },
       commute: {
         skip: false,
         address: 'Roosevelt Island, New York, NY',
@@ -204,12 +204,27 @@ describe('wizard profile persistence', () => {
     expect(updates.structured_requirements.some((item) => item.id === 'commute_target')).toBe(false);
     expect(updates.priorities).toEqual(expect.arrayContaining([
       expect.objectContaining({ dimension: 'monthly_affordability', weight: 5 }),
+      expect.objectContaining({ dimension: 'movein_affordability', weight: 2 }),
       expect.objectContaining({ dimension: 'commute', weight: 5 }),
     ]));
 
     const restored = answersFromProfile({ ...updates });
-    expect(restored.budget).toMatchObject({ maximum: 3100, comfortable: 2800, moveIn: 6000, importance: 5 });
+    expect(restored.budget).toMatchObject({ maximum: 3100, comfortable: 2800, moveIn: 6000, importance: 5, moveInImportance: 2 });
     expect(restored.commute).toMatchObject({ targetMinutes: null, importance: 5, skip: false });
+  });
+
+  it('replaces the saved Vibe weight instead of retaining a duplicate priority row', () => {
+    const updates = updatesFromWizardAnswers({
+      budget: { maximum: 3000, importance: 4 },
+      lifestyle: { interests: ['parks'], importance: 4 },
+    }, {
+      priorities: [{ dimension: 'day_to_day', weight: 1, source: 'priority_setup' }],
+      structured_requirements: [],
+    });
+
+    expect(updates.priorities.filter((priority) => priority.dimension === 'day_to_day')).toEqual([
+      expect.objectContaining({ weight: 4, source: 'priority_setup' }),
+    ]);
   });
 
   it('clears commute fields and target when commute is skipped', () => {
@@ -260,7 +275,7 @@ describe('wizard profile persistence', () => {
     });
   });
 
-  it('round-trips a confirmed roommate split and Day-to-day note in existing profile fields', () => {
+  it('round-trips a confirmed roommate split and Vibe note in existing profile fields', () => {
     const updates = updatesFromWizardAnswers({
       budget: { maximum: 3000 },
       household: { sharing: true, totalPeople: 2, splitMethod: 'equal' },
@@ -274,11 +289,12 @@ describe('wizard profile persistence', () => {
       user_share_percent: 50,
     });
     expect(updates.free_text_notes).toContain('Keep this existing note.');
-    expect(updates.free_text_notes).toContain('Day-to-day note: I work late and share the apartment with a roommate.');
+    expect(updates.free_text_notes).toContain('Vibe note: I work late and share the apartment with a roommate.');
     expect(answersFromProfile({ ...updates })).toMatchObject({
       household: { sharing: true, totalPeople: 2, splitMethod: 'equal', userSharePercent: 50 },
       day_to_day_note: 'I work late and share the apartment with a roommate.',
     });
+    expect(answersFromProfile({ free_text_notes: 'Day-to-day note: Legacy note.' }).day_to_day_note).toBe('Legacy note.');
   });
 
   it('recovers answers from a legacy synthetic wizard message', () => {

@@ -28,7 +28,7 @@ export async function POST(request) {
   if (resend) {
     try {
       await resend.emails.send({
-        from: 'RentWise <onboarding@resend.dev>',
+        from: 'Apato <onboarding@resend.dev>',
         to: email,
         subject: "You're on the list",
         text: "Thanks for signing up. We'll email you when we have something worth reading.",

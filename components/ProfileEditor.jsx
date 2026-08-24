@@ -8,19 +8,23 @@ import RLButton from '@/components/RLButton';
 
 const DETAIL_LEVELS = ['quick', 'detailed'];
 
-// The four dimensions the scoring engine's keyword matcher (lib/priorityFit.js)
+// The dimensions the scoring engine's keyword matcher (lib/priorityFit.js)
 // recognizes by default. Sending the dimension key itself as `dimension` text
 // satisfies its keyword match (e.g. "movein_affordability" contains "movein").
 const PRIORITY_DIMENSIONS = [
   { key: 'monthly_affordability', label: 'Monthly cost', icon: 'dollar', color: 'zest' },
-  { key: 'movein_affordability', label: 'Move-in cash', icon: 'wallet', color: 'zest' },
   { key: 'commute', label: 'Commute', icon: 'transit', color: 'signal' },
   { key: 'space', label: 'Space', icon: 'home', color: 'iris' },
+  { key: 'day_to_day', label: 'Vibe', icon: 'heart', color: 'coral' },
 ];
+const MANAGED_PRIORITY_KEYS = new Set([...PRIORITY_DIMENSIONS.map((dimension) => dimension.key), 'movein_affordability']);
 
 function weightsFromPriorities(priorities) {
   const byDimension = Object.fromEntries((priorities ?? []).map((p) => [p.dimension, p.weight]));
-  return Object.fromEntries(PRIORITY_DIMENSIONS.map((d) => [d.key, byDimension[d.key] ?? 3]));
+  return Object.fromEntries(PRIORITY_DIMENSIONS.map((d) => {
+    const value = Number(byDimension[d.key] ?? 3);
+    return [d.key, Number.isFinite(value) ? Math.max(1, Math.min(5, value)) : 3];
+  }));
 }
 
 function toFormState(profile) {
@@ -45,7 +49,7 @@ function toFormState(profile) {
     // Priorities the AI conversation captured outside the four core dimensions
     // (e.g. pet_fit, parking_fit) — preserved as-is, not editable in this form.
     otherPriorities: (profile?.priorities ?? []).filter(
-      (p) => !PRIORITY_DIMENSIONS.some((d) => d.key === p.dimension)
+      (p) => !MANAGED_PRIORITY_KEYS.has(p.dimension)
     ),
     detail_level: profile?.detail_level ?? 'quick',
     free_text_notes: profile?.free_text_notes ?? '',
@@ -116,6 +120,7 @@ export default function ProfileEditor({ profile, onSave, onKeepTalking, embedded
       avoid_conditions: form.avoid_conditions.split(',').map((s) => s.trim()).filter(Boolean),
       priorities: [
         ...PRIORITY_DIMENSIONS.map((d) => ({ dimension: d.key, weight: form.priorityWeights[d.key] })),
+        { dimension: 'movein_affordability', weight: form.priorityWeights.monthly_affordability },
         ...form.otherPriorities,
       ],
       detail_level: form.detail_level,
@@ -174,7 +179,7 @@ export default function ProfileEditor({ profile, onSave, onKeepTalking, embedded
         </div>
       </ProfileCard>
 
-      <ProfileCard icon="heart" color="coral" title="Daily life" className="sm:col-span-2" actionLabel="Used in Vibe Fit">
+      <ProfileCard icon="heart" color="coral" title="Vibe" className="sm:col-span-2" actionLabel="Used in comparison">
         <p className="text-xs text-ink/60 mb-2">These choices decide which nearby places Rae checks around each listing.</p>
         {lifestyleLabels.length > 0 ? (
           <div className="flex flex-wrap gap-2">
@@ -185,30 +190,28 @@ export default function ProfileEditor({ profile, onSave, onKeepTalking, embedded
             ))}
           </div>
         ) : (
-          <p className="text-sm text-ink/60">No daily-life preferences saved.</p>
+          <p className="text-sm text-ink/60">No Vibe preferences saved.</p>
         )}
       </ProfileCard>
 
       <ProfileCard icon="match" color="iris" title="What matters most" className="sm:col-span-2">
-        <p className="text-xs text-ink/60 mb-3">How much should each of these weigh in your fit score? 1 = doesn&rsquo;t matter, 5 = matters a lot.</p>
+        <p className="text-xs text-ink/60 mb-3">How much should each of these weigh in your fit score? 1 star = barely matters, 5 stars = matters a lot.</p>
         <div className="space-y-3">
           {PRIORITY_DIMENSIONS.map((d) => (
             <div key={d.key} className="flex items-center gap-3">
               <IconBadge icon={d.icon} color={d.color} size={26} />
               <span className="text-sm font-semibold w-28 shrink-0">{d.label}</span>
-              <div className="flex gap-1.5">
+              <div className="flex gap-0.5" role="group" aria-label={`${d.label} priority`}>
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button
                     key={n}
                     type="button"
                     onClick={() => updateWeight(d.key, n)}
-                    aria-label={`${d.label}: ${n} out of 5`}
-                    aria-pressed={form.priorityWeights[d.key] === n}
-                    className={`w-7 h-7 rounded-full border-2 border-ink text-xs font-bold transition-colors ${
-                      form.priorityWeights[d.key] === n ? 'bg-zest text-ink' : 'bg-cream-raised text-ink/50 hover:bg-cream'
-                    }`}
+                    aria-label={`${d.label}: set to ${n} out of 5`}
+                    aria-pressed={n <= form.priorityWeights[d.key]}
+                    className="grid h-8 w-8 place-items-center rounded-full text-xl text-signal transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal"
                   >
-                    {n}
+                    {n <= form.priorityWeights[d.key] ? '★' : '☆'}
                   </button>
                 ))}
               </div>

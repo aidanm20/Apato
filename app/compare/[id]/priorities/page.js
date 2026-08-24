@@ -16,7 +16,7 @@ import PriorityHelpDrawer from '@/components/priorities/PriorityHelpDrawer';
 import FloatingRaeHelp from '@/components/priorities/FloatingRaeHelp';
 import { COMMUTE_MODES, COMMUTE_MODE_LABEL } from '@/lib/commuteModes';
 import { HOME_AVOID_OPTIONS, HOME_WANT_OPTIONS } from '@/lib/homePreferences';
-import { LIFESTYLE_OPTIONS, NEIGHBORHOOD_ENERGY_STEPS, lifestyleSummaryItems } from '@/lib/lifestyleProfile';
+import { LIFESTYLE_OPTIONS, NEIGHBORHOOD_ENERGY_STEPS } from '@/lib/lifestyleProfile';
 import { furthestStepIndex } from '@/lib/steps';
 
 const SECTIONS = [
@@ -24,13 +24,14 @@ const SECTIONS = [
   { id: 'commute', title: 'Commute', icon: 'transit', color: 'signal', rae: 'Use the trip you actually make most often. No regular commute is a perfectly useful answer.', tip: 'Use the trip you would complain about most if it took too long. That is usually the one that matters.' },
   { id: 'must_haves', title: 'Must-haves', icon: 'home', color: 'iris', rae: 'Keep Must-have for things that could genuinely rule a place out. Nice-to-have can stay nice.', tip: 'A fifth-floor walk-up is free cardio until it is grocery day. Be honest with yourself.' },
   { id: 'dealbreakers', title: 'Dealbreakers', icon: 'moon', color: 'coral', rae: 'Hard no means hard no. Prefer to avoid leaves room for a listing to make a very good counteroffer.', tip: 'If you would resent it by week two, it probably belongs here. Future-you has filed a request.' },
-  { id: 'day_to_day', title: 'Day-to-day', icon: 'heart', color: 'coral', rae: 'Pick what actually shows up in your week.', tip: 'Listings describe countertops. I am more interested in what your Tuesday evening looks like.' },
+  { id: 'day_to_day', title: 'Vibe', icon: 'heart', color: 'coral', rae: 'Pick what actually shows up in your week.', tip: 'Listings describe countertops. I am more interested in what your Tuesday evening looks like.' },
 ];
 
 function defaultAnswers(value = {}) {
+  const budget = value.budget ?? {};
   return {
     ...value,
-    budget: { maximum: 3000, comfortable: null, moveIn: null, importance: 3, moveInImportance: 3, context: '', ...(value.budget ?? {}) },
+    budget: { maximum: 3000, comfortable: null, moveIn: null, importance: 3, context: '', ...budget, moveInImportance: budget.moveInImportance ?? budget.importance ?? 3 },
     commute: { skip: false, address: '', lat: null, lng: null, mode: null, ...(value.commute ?? {}), targetMinutes: null },
     space: { importance: 3, ...(value.space ?? {}) },
     pet: value.pet ?? { id: 'none', label: 'No pet', hasPet: false },
@@ -55,17 +56,6 @@ function defaultAnswers(value = {}) {
 
 function money(value) {
   return value ? `$${Number(value).toLocaleString('en-US')}` : null;
-}
-
-function importanceLabel(value) {
-  return { 1: 'Very low', 2: 'Low', 3: 'Medium', 4: 'High', 5: 'Very high' }[Number(value)] ?? 'Medium';
-}
-
-function naturalList(items) {
-  const clean = items.filter(Boolean);
-  if (clean.length < 2) return clean[0] ?? '';
-  if (clean.length === 2) return `${clean[0]} and ${clean[1]}`;
-  return `${clean.slice(0, -1).join(', ')}, and ${clean.at(-1)}`;
 }
 
 const OTHER_WORD_LIMIT = 8;
@@ -220,24 +210,6 @@ function NeighborhoodEnergyScale({ value, otherValue, onSelect, onOtherChange })
   );
 }
 
-const HOME_SUMMARY_PHRASES = {
-  'In-unit laundry': 'in-unit laundry',
-  'Air conditioning': 'air conditioning',
-  Dishwasher: 'a dishwasher',
-  'Outdoor space': 'outdoor space',
-  'Bright natural light': 'bright natural light',
-  'Doorman / secure entry': 'a doorman or secure entry',
-};
-
-const AVOID_SUMMARY_PHRASES = {
-  'Walk-up': 'walk-ups',
-  'Shared laundry': 'shared laundry',
-  'Basement / ground floor': 'basement or ground-floor units',
-  'Loud inside the apartment': 'noticeable street or building noise inside the apartment',
-  'Long walk to transit': 'a long walk to transit',
-  'Broker fee': 'broker fees',
-};
-
 function petSummary(pet) {
   if (!pet?.hasPet) return null;
   if (pet.id === 'cat') return 'You have a cat.';
@@ -262,7 +234,7 @@ function commuteVerb(mode) {
   }[mode] ?? 'travel';
 }
 
-function CuteStar({ filled, size = 30 }) {
+function CuteStar({ filled, size = 30, filledColor = 'var(--color-signal)' }) {
   return (
     <svg
       viewBox="0 0 64 64"
@@ -271,7 +243,7 @@ function CuteStar({ filled, size = 30 }) {
       aria-hidden="true"
       className="block"
       style={{
-        color: filled ? 'var(--color-signal)' : '#d7d5d1',
+        color: filled ? filledColor : '#d7d5d1',
         filter: 'drop-shadow(0 1px 0 rgba(28, 28, 28, 0.18))',
       }}
     >
@@ -300,8 +272,74 @@ function CuteStar({ filled, size = 30 }) {
   );
 }
 
+function ReviewStars({ value, onChange, label }) {
+  const numericValue = Number(value);
+  const selected = Number.isFinite(numericValue) ? Math.max(1, Math.min(5, numericValue)) : 3;
+  return (
+    <div className="flex items-center gap-0.5" role="group" aria-label={`${label}: ${selected} out of 5 priority`}>
+      {[1, 2, 3, 4, 5].map((weight) => (
+        <button
+          key={weight}
+          type="button"
+          aria-label={`Set ${label} priority to ${weight} out of 5`}
+          aria-pressed={weight <= selected}
+          onClick={() => onChange(weight)}
+          className="grid h-5 w-5 place-items-center rounded-full transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal"
+        >
+          <CuteStar filled={weight <= selected} size={16} />
+        </button>
+      ))}
+      <span className="sr-only">{selected} out of 5</span>
+    </div>
+  );
+}
+
+function AddTagMenu({ label, options, onAdd, disabled = false }) {
+  if (!options.length) return null;
+  return (
+    <details className="relative" onClick={(event) => event.stopPropagation()}>
+      <summary className={`cursor-pointer list-none rounded-full border-2 border-dashed border-ink px-3 py-1.5 text-xs font-bold marker:content-none ${disabled ? 'pointer-events-none opacity-40' : 'hover:bg-cream'}`}>
+        + {label}
+      </summary>
+      <div className="absolute left-0 top-full z-20 mt-2 max-h-56 min-w-56 overflow-y-auto rounded-xl border-2 border-ink bg-white p-2 shadow-[var(--shadow-sticker-sm)]">
+        {options.map((option) => (
+          <button
+            key={option.id ?? option.label}
+            type="button"
+            onClick={(event) => {
+              onAdd(option);
+              event.currentTarget.closest('details')?.removeAttribute('open');
+            }}
+            className="block w-full rounded-lg px-3 py-2 text-left text-sm font-semibold hover:bg-cream"
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function QuickTagGroup({ title, tags, options, addLabel, onRemove, onAdd, limit }) {
+  return (
+    <div>
+      <p className="mb-2 text-xs font-extrabold uppercase tracking-wide text-ink/45">{title}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        {tags.map((tag) => (
+          <span key={tag.id ?? tag.label} className="inline-flex items-center gap-1.5 rounded-full border-2 border-ink bg-cream px-3 py-1.5 text-xs font-bold">
+            {tag.label}
+            <button type="button" onClick={() => onRemove(tag)} aria-label={`Remove ${tag.label} from ${title}`} className="grid h-4 w-4 place-items-center rounded-full text-base leading-none hover:bg-ink hover:text-white">×</button>
+          </span>
+        ))}
+        <AddTagMenu label={addLabel} options={options} onAdd={onAdd} disabled={limit != null && tags.length >= limit} />
+      </div>
+    </div>
+  );
+}
+
 function ImportanceControl({ value, onChange, label }) {
-  const selected = Math.max(1, Math.min(5, Number(value) || 3));
+  const numericValue = Number(value);
+  const selected = Number.isFinite(numericValue) ? Math.max(1, Math.min(5, numericValue)) : 3;
   return (
     <fieldset>
       <legend className="mb-2 text-sm font-bold">{label}</legend>
@@ -393,21 +431,23 @@ function PreferenceRows({ options, ratings, buckets, onChange }) {
   );
 }
 
-function ReviewRow({ title, summary, importance, icon, color, wide = false, onEdit }) {
+function ReviewRow({ title, summary, importance, onImportanceChange, icon, color, wide = false, onEdit, children }) {
   const paragraphs = Array.isArray(summary) ? summary : [summary];
+  const hasChildren = Array.isArray(children) ? children.some(Boolean) : Boolean(children);
   return (
     <article className={`relative h-full rounded-2xl border-2 border-ink bg-white px-5 pb-5 pt-4 ${wide ? 'md:col-span-2' : ''}`}>
       <IconBadge icon={icon} color={color} size={56} sticker className="absolute -top-4 left-4 -rotate-3" />
-      <div className="flex min-h-10 items-start justify-between gap-3 pl-14">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h3 className="font-display text-lg font-bold">{title}</h3>
-          {importance && <span className="rounded-full border-2 border-ink bg-cream px-2.5 py-0.5 text-[11px] font-bold">{importance} priority</span>}
+      <div className="flex min-h-10 items-center justify-between gap-3 pl-14">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <h3 className="whitespace-nowrap font-display text-base font-bold">{title}</h3>
+          {importance != null && <ReviewStars value={importance} onChange={onImportanceChange} label={title} />}
         </div>
-        <button type="button" onClick={onEdit} className="shrink-0 text-sm font-bold underline decoration-2 underline-offset-4">Edit</button>
+        {onEdit && <button type="button" onClick={onEdit} className="shrink-0 text-sm font-bold underline decoration-2 underline-offset-4">Edit</button>}
       </div>
       <div className="mt-3 space-y-2 text-sm font-medium leading-relaxed text-ink/65">
         {paragraphs.filter(Boolean).map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
       </div>
+      {hasChildren && <div className="mt-4 space-y-4 border-t-2 border-ink/10 pt-4">{children}</div>}
     </article>
   );
 }
@@ -423,6 +463,7 @@ export default function PrioritiesPage() {
   const [answers, setAnswers] = useState(() => defaultAnswers());
   const [savedAnswers, setSavedAnswers] = useState(() => defaultAnswers());
   const [editingFromReview, setEditingFromReview] = useState(false);
+  const [reviewDirty, setReviewDirty] = useState(false);
   const [intervention, setIntervention] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -440,10 +481,11 @@ export default function PrioritiesPage() {
         const normalized = defaultAnswers(result.answers);
         setAnswers(normalized);
         setSavedAnswers(normalized);
+        setReviewDirty(false);
         setStatus(result.status);
         setCompleted(result.completed);
         setIntervention(result.current_intervention);
-        const introSeen = sessionStorage.getItem(`rentwise:priorities-intro:${id}`);
+        const introSeen = sessionStorage.getItem(`Apato:priorities-intro:${id}`);
         setScreen(result.completed ? 'review' : result.started || introSeen ? 'section' : 'intro');
       })
       .catch((requestError) => { if (active) setError(requestError.message); })
@@ -520,6 +562,7 @@ export default function PrioritiesPage() {
     const normalized = defaultAnswers(result.answers);
     setAnswers(normalized);
     setSavedAnswers(normalized);
+    setReviewDirty(false);
     setStatus('conversation');
     return normalized;
   }
@@ -546,12 +589,13 @@ export default function PrioritiesPage() {
   }
 
   async function runComparison() {
-    if (completed) {
+    if (completed && !reviewDirty) {
       router.push(`/compare/${id}/results`);
       return;
     }
     setBusy(true); setError('');
     try {
+      if (reviewDirty) await saveDraft();
       if (intervention) {
         const deferResponse = await fetch(`/api/comparisons/${id}/priorities`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'decide_later' }),
@@ -610,11 +654,27 @@ export default function PrioritiesPage() {
   }
 
   function editSection(index) {
+    setSavedAnswers(answers);
     setEditingFromReview(true); setSectionIndex(index); setScreen('section'); setError('');
   }
 
   function cancelEdit() {
     setAnswers(savedAnswers); setEditingFromReview(false); setScreen('review'); setError('');
+  }
+
+  function setReviewImportance(key, importance) {
+    updateAnswer(key, { importance });
+    setReviewDirty(true);
+  }
+
+  function setReviewRating(label, bucket) {
+    setRating(label, bucket);
+    setReviewDirty(true);
+  }
+
+  function setReviewLifestyle(patch) {
+    updateAnswer('lifestyle', patch);
+    setReviewDirty(true);
   }
 
   function applyHelpSuggestion(suggestion) {
@@ -634,20 +694,6 @@ export default function PrioritiesPage() {
   }
 
   const reviewRows = useMemo(() => {
-    const homeRatings = answers.home_priorities?.ratings ?? {};
-    const mustHave = Object.entries(homeRatings)
-      .filter(([, value]) => value === 'must_have')
-      .map(([label]) => HOME_SUMMARY_PHRASES[label] ?? label.toLowerCase());
-    const niceToHave = Object.entries(homeRatings)
-      .filter(([, value]) => value === 'nice_to_have')
-      .map(([label]) => HOME_SUMMARY_PHRASES[label] ?? label.toLowerCase());
-    const hardNo = Object.entries(homeRatings)
-      .filter(([, value]) => value === 'must_avoid')
-      .map(([label]) => AVOID_SUMMARY_PHRASES[label] ?? label.toLowerCase());
-    const preferAvoid = Object.entries(homeRatings)
-      .filter(([, value]) => value === 'prefer_avoid')
-      .map(([label]) => AVOID_SUMMARY_PHRASES[label] ?? label.toLowerCase());
-    const lifestyle = lifestyleSummaryItems({ lifestyle_preferences: answers.lifestyle });
     const budgetSummary = [];
     if (answers.budget.maximum) {
       budgetSummary.push(answers.budget.comfortable
@@ -662,46 +708,54 @@ export default function PrioritiesPage() {
         : `You’re splitting shared housing costs evenly among ${people} people.`);
     }
 
-    const mustSummary = [
-      mustHave.length ? `Your non-negotiables are ${naturalList(mustHave)}.` : null,
-      niceToHave.length ? `${naturalList(niceToHave)} ${niceToHave.length === 1 ? 'would be a nice bonus' : 'would be nice bonuses'}.` : null,
-      petSummary(answers.pet),
-      parkingSummary(answers.parking),
-    ].filter(Boolean);
-
-    const avoidSummary = [
-      hardNo.length ? `You won’t accept ${naturalList(hardNo)}.` : null,
-      preferAvoid.length ? `You’d rather avoid ${naturalList(preferAvoid)}.` : null,
-    ].filter(Boolean);
-
-    const dayToDaySummary = [];
-    if (lifestyle.interests.length) dayToDaySummary.push(`You like having ${naturalList(lifestyle.interests.map((item) => item.toLowerCase()))} close to home.`);
-    if (answers.lifestyle.grocery_habit === 'walk_nearby') dayToDaySummary.push('You prefer to walk to a nearby grocery store.');
-    if (answers.lifestyle.grocery_habit === 'weekly_run') dayToDaySummary.push('Groceries are usually one big weekly run.');
-    if (answers.lifestyle.grocery_habit === 'delivery') dayToDaySummary.push('You usually have groceries delivered.');
-    if (answers.lifestyle.grocery_habit === 'specialty_markets') dayToDaySummary.push('Having specialty markets nearby matters to you.');
-    if (answers.lifestyle.grocery_habit === 'rarely_cook') dayToDaySummary.push('You rarely cook, so easy food options matter more.');
-    if (answers.lifestyle.grocery_habit === 'other' && lifestyle.groceryHabit) dayToDaySummary.push(`Your grocery routine: ${lifestyle.groceryHabit}.`);
-    if (answers.lifestyle.home_environment === 'peace_quiet') dayToDaySummary.push('At home, you want peace and quiet.');
-    if (answers.lifestyle.home_environment === 'mostly_calm') dayToDaySummary.push('You prefer mostly calm surroundings.');
-    if (answers.lifestyle.home_environment === 'balanced') dayToDaySummary.push('You want a balance of calm and activity nearby.');
-    if (answers.lifestyle.home_environment === 'little_life') dayToDaySummary.push('You like a little neighborhood energy outside.');
-    if (answers.lifestyle.home_environment === 'middle_of_things') dayToDaySummary.push('You want to feel right in the middle of things.');
-    if (answers.lifestyle.home_environment === 'other' && lifestyle.homeEnvironment) dayToDaySummary.push(`At home, you want: ${lifestyle.homeEnvironment}.`);
-    if (lifestyle.cuisines.length) dayToDaySummary.push(`${naturalList(lifestyle.cuisines.map((item) => `${item} food`))} ${lifestyle.cuisines.length === 1 ? 'is' : 'are'} a nice bonus.`);
+    const vibeSummary = [];
     if (answers.day_to_day_note?.trim()) {
       const note = answers.day_to_day_note.trim();
-      dayToDaySummary.push(`You also told Rae: “${note.length > 160 ? `${note.slice(0, 157).trim()}…` : note}”`);
+      vibeSummary.push(`Note for Rae: “${note.length > 160 ? `${note.slice(0, 157).trim()}…` : note}”`);
     }
 
     return [
-      { title: 'Budget', icon: 'dollar', color: 'zest', importance: importanceLabel(answers.budget.importance), summary: budgetSummary.length ? budgetSummary : ['You’re keeping the budget flexible.'] },
-      { title: 'Commute', icon: 'transit', color: 'signal', importance: answers.commute.skip ? null : importanceLabel(answers.commute.importance), summary: [answers.commute.skip ? 'You don’t have a regular commute to plan around.' : `You usually ${commuteVerb(answers.commute.mode)} to ${answers.commute.address}.`] },
-      { title: 'Must-haves', icon: 'home', color: 'iris', summary: mustSummary.length ? mustSummary : ['You’re staying flexible on apartment features.'] },
-      { title: 'Dealbreakers', icon: 'moon', color: 'coral', summary: avoidSummary.length ? avoidSummary : ['You haven’t ruled anything out.'] },
-      { title: 'Day-to-day', icon: 'heart', color: 'coral', importance: importanceLabel(answers.lifestyle.importance), wide: true, summary: dayToDaySummary.length ? dayToDaySummary : ['You’re keeping day-to-day preferences open.'] },
+      { id: 'budget', title: 'Budget', icon: 'dollar', color: 'zest', importance: answers.budget.importance, summary: budgetSummary.length ? budgetSummary : ['You’re keeping the budget flexible.'] },
+      { id: 'commute', title: 'Commute', icon: 'transit', color: 'signal', importance: answers.commute.skip ? null : answers.commute.importance, summary: [answers.commute.skip ? 'You don’t have a regular commute to plan around.' : `You usually ${commuteVerb(answers.commute.mode)} to ${answers.commute.address}.`] },
+      { id: 'must_haves', title: 'Must-haves', icon: 'home', color: 'iris', summary: [petSummary(answers.pet), parkingSummary(answers.parking)].filter(Boolean) },
+      { id: 'dealbreakers', title: 'Dealbreakers', icon: 'moon', color: 'coral', summary: [] },
+      { id: 'day_to_day', title: 'Vibe', icon: 'heart', color: 'coral', importance: answers.lifestyle.importance, wide: true, summary: vibeSummary },
     ];
   }, [answers]);
+
+  const homeRatings = answers.home_priorities?.ratings ?? {};
+  const tagsForBucket = (bucket) => Object.entries(homeRatings)
+    .filter(([, value]) => value === bucket)
+    .map(([label]) => ({ id: label, label }));
+  const availableHomeOptions = (options, buckets) => options
+    .filter((option) => !buckets.includes(homeRatings[option.label]));
+  const lifestyleTags = (field, options, otherField) => (answers.lifestyle[field] ?? [])
+    .map((optionId) => ({
+      id: optionId,
+      label: optionId === 'other'
+        ? answers.lifestyle[otherField] || 'Other'
+        : options.find((option) => option.id === optionId)?.label ?? optionId,
+    }));
+  const lifestyleSingleTag = (field, options, otherField) => {
+    const optionId = answers.lifestyle[field];
+    if (!optionId) return [];
+    return [{
+      id: optionId,
+      label: optionId === 'other'
+        ? answers.lifestyle[otherField] || 'Other'
+        : options.find((option) => option.id === optionId)?.label ?? optionId,
+    }];
+  };
+
+  function quickToggleLifestyleMulti(field, optionId, limit) {
+    toggleLifestyleMulti(field, optionId, limit);
+    setReviewDirty(true);
+  }
+
+  function quickToggleLifestyleSingle(field, optionId, otherField) {
+    toggleLifestyleSingle(field, optionId, otherField);
+    setReviewDirty(true);
+  }
 
   if (loading) return <main className="min-h-screen px-6 py-10 text-center text-sm text-ink/55">Loading your priorities…</main>;
 
@@ -719,7 +773,7 @@ export default function PrioritiesPage() {
               <p className="text-base font-semibold leading-relaxed">Before I compare these places, I need to know what actually matters to you. Most questions are quick. If the answer is &ldquo;it depends,&rdquo; or the form misses something important, you&rsquo;ll find me in the bottom-right.</p>
             </div>
             <p className="mt-5 text-sm font-semibold text-ink/55">Forms have limits. Fortunately, I have a chat bubble.</p>
-            <RLButton size="lg" className="mt-6" onClick={() => { sessionStorage.setItem(`rentwise:priorities-intro:${id}`, 'seen'); setScreen('section'); }}>Let&rsquo;s get into it</RLButton>
+            <RLButton size="lg" className="mt-6" onClick={() => { sessionStorage.setItem(`Apato:priorities-intro:${id}`, 'seen'); setScreen('section'); }}>Let&rsquo;s get into it</RLButton>
           </section>
         ) : screen === 'review' ? (
           <>
@@ -728,7 +782,87 @@ export default function PrioritiesPage() {
                 <p className="mt-2 text-sm text-ink/60">Rae will keep these in mind when comparing your listings.</p>
             </header>
             <div className="grid gap-x-4 gap-y-7 pt-3 md:grid-cols-2">
-              {reviewRows.map((row, index) => <ReviewRow key={row.title} {...row} onEdit={() => editSection(index)} />)}
+              {reviewRows.map((row, index) => (
+                <ReviewRow
+                  key={row.id}
+                  {...row}
+                  onImportanceChange={row.importance == null ? undefined : (importance) => setReviewImportance(row.id === 'day_to_day' ? 'lifestyle' : row.id, importance)}
+                  onEdit={() => editSection(index)}
+                >
+                  {row.id === 'must_haves' && <>
+                    <QuickTagGroup
+                      title="Must-have"
+                      tags={tagsForBucket('must_have')}
+                      options={availableHomeOptions(HOME_WANT_OPTIONS, ['must_have', 'nice_to_have'])}
+                      addLabel="Add must-have"
+                      onRemove={(tag) => setReviewRating(tag.label, null)}
+                      onAdd={(option) => setReviewRating(option.label, 'must_have')}
+                    />
+                    <QuickTagGroup
+                      title="Nice to have"
+                      tags={tagsForBucket('nice_to_have')}
+                      options={availableHomeOptions(HOME_WANT_OPTIONS, ['must_have', 'nice_to_have'])}
+                      addLabel="Add nice-to-have"
+                      onRemove={(tag) => setReviewRating(tag.label, null)}
+                      onAdd={(option) => setReviewRating(option.label, 'nice_to_have')}
+                    />
+                  </>}
+                  {row.id === 'dealbreakers' && <>
+                    <QuickTagGroup
+                      title="Hard no"
+                      tags={tagsForBucket('must_avoid')}
+                      options={availableHomeOptions(HOME_AVOID_OPTIONS, ['must_avoid', 'prefer_avoid'])}
+                      addLabel="Add hard no"
+                      onRemove={(tag) => setReviewRating(tag.label, null)}
+                      onAdd={(option) => setReviewRating(option.label, 'must_avoid')}
+                    />
+                    <QuickTagGroup
+                      title="Prefer to avoid"
+                      tags={tagsForBucket('prefer_avoid')}
+                      options={availableHomeOptions(HOME_AVOID_OPTIONS, ['must_avoid', 'prefer_avoid'])}
+                      addLabel="Add preference"
+                      onRemove={(tag) => setReviewRating(tag.label, null)}
+                      onAdd={(option) => setReviewRating(option.label, 'prefer_avoid')}
+                    />
+                  </>}
+                  {row.id === 'day_to_day' && <div className="grid gap-4 sm:grid-cols-2">
+                    <QuickTagGroup
+                      title="Close to home"
+                      tags={lifestyleTags('interests', LIFESTYLE_OPTIONS.interests, 'other_interest')}
+                      options={LIFESTYLE_OPTIONS.interests.filter((option) => option.id !== 'other' && !answers.lifestyle.interests.includes(option.id))}
+                      addLabel="Add place"
+                      limit={3}
+                      onRemove={(tag) => quickToggleLifestyleMulti('interests', tag.id, 3)}
+                      onAdd={(option) => quickToggleLifestyleMulti('interests', option.id, 3)}
+                    />
+                    <QuickTagGroup
+                      title="Cuisine bonus"
+                      tags={lifestyleTags('cuisines', LIFESTYLE_OPTIONS.cuisines, 'other_cuisine')}
+                      options={LIFESTYLE_OPTIONS.cuisines.filter((option) => option.id !== 'other' && !answers.lifestyle.cuisines.includes(option.id))}
+                      addLabel="Add cuisine"
+                      limit={2}
+                      onRemove={(tag) => quickToggleLifestyleMulti('cuisines', tag.id, 2)}
+                      onAdd={(option) => quickToggleLifestyleMulti('cuisines', option.id, 2)}
+                    />
+                    <QuickTagGroup
+                      title="Groceries"
+                      tags={lifestyleSingleTag('grocery_habit', LIFESTYLE_OPTIONS.groceryHabits, 'other_grocery_habit')}
+                      options={LIFESTYLE_OPTIONS.groceryHabits.filter((option) => option.id !== 'other' && option.id !== answers.lifestyle.grocery_habit)}
+                      addLabel={answers.lifestyle.grocery_habit ? 'Change' : 'Add routine'}
+                      onRemove={(tag) => quickToggleLifestyleSingle('grocery_habit', tag.id, 'other_grocery_habit')}
+                      onAdd={(option) => setReviewLifestyle({ grocery_habit: option.id, other_grocery_habit: '' })}
+                    />
+                    <QuickTagGroup
+                      title="Neighborhood energy"
+                      tags={lifestyleSingleTag('home_environment', LIFESTYLE_OPTIONS.homeEnvironments, 'other_home_environment')}
+                      options={LIFESTYLE_OPTIONS.homeEnvironments.filter((option) => option.id !== 'other' && option.id !== answers.lifestyle.home_environment)}
+                      addLabel={answers.lifestyle.home_environment ? 'Change' : 'Add energy'}
+                      onRemove={(tag) => quickToggleLifestyleSingle('home_environment', tag.id, 'other_home_environment')}
+                      onAdd={(option) => setReviewLifestyle({ home_environment: option.id, other_home_environment: '' })}
+                    />
+                  </div>}
+                </ReviewRow>
+              ))}
             </div>
             {intervention && (
               <section className="mt-6 rounded-2xl border-2 border-ink bg-white p-4 shadow-[var(--shadow-sticker-sm)]">
@@ -741,7 +875,7 @@ export default function PrioritiesPage() {
             )}
             {error && <p role="alert" className="mt-4 rounded-xl border-2 border-coral bg-white p-3 text-sm font-semibold text-coral">{error}</p>}
             <div className="mt-7 flex flex-wrap items-center justify-center gap-5">
-              <RLButton size="lg" onClick={runComparison} disabled={busy}>{busy ? 'Running comparison…' : completed ? 'Back to results' : 'Run comparison'}</RLButton>
+              <RLButton size="lg" onClick={runComparison} disabled={busy}>{busy ? 'Updating comparison…' : completed && reviewDirty ? 'Save & update results' : completed ? 'Back to results' : 'Run comparison'}</RLButton>
               {completed && <button type="button" onClick={() => router.push(`/compare/${id}/results`)} className="text-sm font-bold text-ink/55 underline">Cancel</button>}
             </div>
           </>
@@ -763,8 +897,12 @@ export default function PrioritiesPage() {
                     <NumberField label="Move-in cash" value={answers.budget.moveIn} onChange={(moveIn) => updateAnswer('budget', { moveIn })} hint="Optional · Leave blank if you do not know yet." />
                   </div>
                   {answers.budget.comfortable && answers.budget.maximum && answers.budget.comfortable > answers.budget.maximum && <p className="text-sm font-semibold text-coral">Comfortable cost cannot be above your maximum.</p>}
-                  <ImportanceControl label="How much should monthly cost drive the decision?" value={answers.budget.importance} onChange={(importance) => updateAnswer('budget', { importance })} />
-                  <ImportanceControl label="How much should move-in cash drive the decision?" value={answers.budget.moveInImportance} onChange={(moveInImportance) => updateAnswer('budget', { moveInImportance })} />
+                  <div>
+                    <ImportanceControl label="How much should monthly cost drive the decision?" value={answers.budget.importance} onChange={(importance) => updateAnswer('budget', { importance })} />
+                  </div>
+                  <div>
+                    <ImportanceControl label="How much should move-in cash drive the decision?" value={answers.budget.moveInImportance} onChange={(moveInImportance) => updateAnswer('budget', { moveInImportance })} />
+                  </div>
                 </div>
               )}
 
@@ -860,7 +998,7 @@ export default function PrioritiesPage() {
                   </label>
 
                   <div className="border-t-2 border-ink/10 pt-5">
-                    <ImportanceControl label="How much should day-to-day fit drive the decision?" value={answers.lifestyle.importance} onChange={(importance) => updateAnswer('lifestyle', { importance })} />
+                    <ImportanceControl label="How much should vibe drive the decision?" value={answers.lifestyle.importance} onChange={(importance) => updateAnswer('lifestyle', { importance })} />
                   </div>
                 </div>
               )}

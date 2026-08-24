@@ -4,7 +4,7 @@ import { getAuthUser } from '@/lib/supabaseServer';
 
 // A comparison is only worth showing/keeping once it has enough properties to
 // actually be useful for its mode — otherwise it's just the empty shell left
-// behind by clicking "Start a New Rental Case" and never finishing the import.
+// behind by clicking "Start a New Shortlist" and never finishing the import.
 const MIN_PROPERTIES_FOR_MODE = {
   comparison: 2,
   single_listing_fit: 1,
@@ -20,7 +20,7 @@ export async function GET() {
   // anonymous visitors only see what's tied to this browser's session cookie.
   let query = supabase
     .from('comparisons')
-    .select('*, comparison_properties(id, nickname, address, rent)')
+    .select('*, comparison_properties(id, nickname, address, rent, image_urls, source, source_url, position)')
     .order('updated_at', { ascending: false });
 
   query = user
@@ -34,7 +34,7 @@ export async function GET() {
   }
 
   // Drafts that never reached their mode's minimum property count are
-  // abandoned shells, not real Rental Cases — don't show them...
+  // abandoned shells, not real Shortlists — don't show them...
   const comparisons = (allComparisons ?? []).filter((c) => {
     if (c.status !== 'draft') return true;
     const min = MIN_PROPERTIES_FOR_MODE[c.mode] ?? 1;
@@ -51,28 +51,29 @@ export async function GET() {
   }
 
   const allPropertyIds = comparisons.flatMap((c) => c.comparison_properties.map((p) => p.id));
-  const [questionsRes, statusRes] = await Promise.all([
-    allPropertyIds.length
-      ? supabase.from('questions').select('property_id').in('property_id', allPropertyIds).eq('status', 'open')
-      : { data: [] },
-    allPropertyIds.length
-      ? supabase.from('decision_status').select('property_id, status').in('property_id', allPropertyIds)
-      : { data: [] },
-  ]);
-
-  const openQuestionsByProperty = {};
-  for (const q of questionsRes.data ?? []) {
-    openQuestionsByProperty[q.property_id] = (openQuestionsByProperty[q.property_id] ?? 0) + 1;
-  }
-  const statusByProperty = Object.fromEntries((statusRes.data ?? []).map((s) => [s.property_id, s.status]));
+  const { data: scores } = allPropertyIds.length
+    ? await supabase.from('priority_fit_scores').select('property_id, overall_score').in('property_id', allPropertyIds)
+    : { data: [] };
+  const scoreByPropertyId = Object.fromEntries((scores ?? []).map((score) => [score.property_id, Number(score.overall_score)]));
 
   const enriched = (comparisons ?? []).map((c) => ({
     ...c,
-    comparison_properties: c.comparison_properties.map((p) => ({
-      ...p,
-      openQuestionCount: openQuestionsByProperty[p.id] ?? 0,
-      decisionStatus: statusByProperty[p.id] ?? null,
-    })),
+    comparison_properties: [...c.comparison_properties].sort((left, right) => left.position - right.position),
+    ...(() => {
+      if (c.status !== 'generated' || c.comparison_properties.length < 2) return { winnerPropertyIds: [], resultOutcome: null };
+      const ranked = c.comparison_properties
+        .map((property) => ({ id: property.id, score: scoreByPropertyId[property.id] }))
+        .filter((item) => Number.isFinite(item.score))
+        .sort((left, right) => right.score - left.score);
+      if (!ranked.length) return { winnerPropertyIds: [], crownByPropertyId: {}, resultOutcome: null };
+      const winnerPropertyIds = ranked.filter((item) => ranked[0].score - item.score <= 3).map((item) => item.id);
+      const crownByPropertyId = winnerPropertyIds.length === 1
+        ? { [ranked[0].id]: 'gold', ...(ranked[1]?.id ? { [ranked[1].id]: 'silver' } : {}) }
+        : Object.fromEntries(winnerPropertyIds.map((propertyId) => [propertyId, 'tie']));
+      return winnerPropertyIds.length === 1
+        ? { winnerPropertyIds, crownByPropertyId, resultOutcome: 'winner' }
+        : { winnerPropertyIds: [], crownByPropertyId, resultOutcome: 'tie' };
+    })(),
   }));
 
   return Response.json({ comparisons: enriched });

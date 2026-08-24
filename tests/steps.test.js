@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STEPS, furthestStepIndex } from '@/lib/steps';
 
-describe('rental case flow', () => {
+describe('Shortlist flow', () => {
   it('uses three plain-language action steps', () => {
     expect(STEPS.map((step) => step.label)).toEqual([
       'Add listings',

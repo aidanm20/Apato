@@ -69,8 +69,23 @@ describe('results insights', () => {
     expect(result.biggestScoreDrivers).toHaveLength(0);
   });
 
+  it('hides a legacy Transit amenity when Commute is already present', () => {
+    const transit = { ...dimension(95, 12, '1 nearby'), label: 'Transit' };
+    const result = buildResultsInsights({
+      properties,
+      scoresByPropertyId: {
+        A: score(80, 0, { commute: dimension(80, 8, '20 min'), amenity_transit_station: transit }),
+        B: score(75, 0, { commute: dimension(70, 5, '25 min'), amenity_transit_station: transit }),
+        C: score(70, 0, { commute: dimension(60, 2, '30 min'), amenity_transit_station: transit }),
+      },
+    });
+
+    expect(result.activeDimensions.map((row) => row.label)).toContain('Commute');
+    expect(result.activeDimensions.map((row) => row.label)).not.toContain('Transit');
+  });
+
   it('groups a shared unknown must-have once and promotes a top-only unknown specifically', () => {
-    const unknown = (label = 'Dishwasher') => ({ requirement_id: 'home:dishwasher', type: 'firm', label, nominal_amount: 0, applied_amount: 0, evidence: `${label} is not confirmed`, status: 'unknown' });
+    const unknown = (preferenceLabel = 'Dishwasher') => ({ requirement_id: 'home:dishwasher', type: 'firm', label: `${preferenceLabel} is not confirmed`, preference_label: preferenceLabel, nominal_amount: 0, applied_amount: 0, evidence: `${preferenceLabel} is not confirmed`, status: 'unknown' });
     const allUnknown = buildResultsInsights({
       properties,
       scoresByPropertyId: {
@@ -80,7 +95,7 @@ describe('results insights', () => {
       },
     });
     expect(allUnknown.keyUncertainties).toHaveLength(1);
-    expect(allUnknown.keyUncertainties[0]).toMatchObject({ id: 'requirements:common', label: 'Dishwasher' });
+    expect(allUnknown.keyUncertainties[0]).toMatchObject({ id: 'requirements:common', label: 'Dishwasher', body: 'None of the listings confirms a dishwasher.' });
 
     const topOnlyUnknown = buildResultsInsights({
       properties,
@@ -91,7 +106,29 @@ describe('results insights', () => {
       },
     });
     expect(topOnlyUnknown.keyUncertainties).toHaveLength(1);
-    expect(topOnlyUnknown.keyUncertainties[0]).toMatchObject({ propertyId: 'C', label: 'Dishwasher' });
+    expect(topOnlyUnknown.keyUncertainties[0]).toMatchObject({ propertyId: 'C', label: 'Dishwasher is not confirmed' });
+  });
+
+  it('shows at most two confirmation cards and lets high-priority costs outrank smaller unknowns', () => {
+    const excluded = (weight) => ({ score: null, weight, raw_value: null, display_value: 'Unknown', included: false, exclusion_reason: 'Missing reliable data', impact: 0, source: { type: 'test' } });
+    const secureUnknown = { requirement_id: 'home:secure_entry', type: 'firm', label: 'Secure entry is not confirmed', preference_label: 'Doorman / secure entry', nominal_amount: 0, applied_amount: 0, evidence: 'Secure entry is not confirmed', status: 'unknown' };
+    const result = buildResultsInsights({
+      properties,
+      scoresByPropertyId: {
+        A: score(70, 0, { monthly_affordability: excluded(5), movein_affordability: excluded(5) }, [secureUnknown], 'conditional'),
+        B: score(70, 0, { monthly_affordability: excluded(5), movein_affordability: excluded(5) }, [secureUnknown], 'conditional'),
+        C: score(70, 0, { monthly_affordability: excluded(5), movein_affordability: excluded(5) }, [secureUnknown], 'conditional'),
+      },
+      costLineItemsByPropertyId: {
+        A: [{ category: 'monthly', label: 'Electricity', source: 'needs_confirmation' }],
+      },
+    });
+
+    expect(result.confirmationCards).toHaveLength(2);
+    expect(result.confirmationCards.map((item) => item.id)).toEqual([
+      'dimension:movein_affordability',
+      'unknown_monthly_costs',
+    ]);
   });
 
   it('uses scoring version and timestamp in the reveal version', () => {

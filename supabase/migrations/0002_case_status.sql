@@ -1,4 +1,4 @@
--- Adds the Rental Case decision-lifecycle status described in the UX spec.
+-- Adds the Shortlist decision-lifecycle status described in the UX spec.
 -- This is deliberately separate from `comparisons.status`, which tracks
 -- *pipeline progress* (draft/conversation/profile_confirmed/generated), not
 -- where the renter is in their decision (comparing/visiting/applying/done).

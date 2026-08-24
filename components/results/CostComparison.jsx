@@ -5,7 +5,7 @@ import UtilityEditor from './UtilityEditor';
 import IconBadge from '@/components/IconBadge';
 import { PROPERTY_COLOR } from '@/lib/chartColors';
 import { propertyLabel } from '@/lib/propertyLabel';
-import { isSharedHousingCost } from '@/lib/costEngine';
+import { isSharedHousingCost, utilityCostBreakdown } from '@/lib/costEngine';
 
 function money(value) {
   return value == null ? 'Unknown' : `$${Math.round(value).toLocaleString('en-US')}`;
@@ -39,13 +39,20 @@ function monthlyAmount(items, matcher, shareRatio = 1) {
   return min === max ? money(min) : `${money(min)}–${money(max)}`;
 }
 
-function utilityAmount(items, shareRatio = 1) {
-  const matched = items.filter((item) => item.category === 'monthly' && isUtility(item));
-  if (!matched.length || matched.some(isUnknown)) return 'Not confirmed';
-  const min = matched.reduce((sum, item) => sum + Number(item.amount_min ?? 0) * (isSharedHousingCost(item) ? shareRatio : 1), 0);
-  const max = matched.reduce((sum, item) => sum + Number(item.amount_max ?? item.amount_min ?? 0) * (isSharedHousingCost(item) ? shareRatio : 1), 0);
-  if (min === 0 && max === 0) return matched.every((item) => item.source === 'included') ? 'Included' : '$0 confirmed';
-  return monthlyAmount(items, isUtility, shareRatio);
+function utilityAmount(breakdown) {
+  if (breakdown.hasPaid) {
+    return breakdown.paidMin === breakdown.paidMax
+      ? money(breakdown.paidMin)
+      : `${money(breakdown.paidMin)}–${money(breakdown.paidMax)}`;
+  }
+  if (breakdown.includedLabels.length) return 'Included';
+  return breakdown.hasUnknown ? 'Not confirmed' : '—';
+}
+
+function naturalList(items) {
+  if (items.length < 2) return items[0] ?? '';
+  if (items.length === 2) return `${items[0]} & ${items[1]}`;
+  return `${items.slice(0, -1).join(', ')} & ${items.at(-1)}`;
 }
 
 function CostLine({ label, value, warning = false }) {
@@ -97,7 +104,8 @@ export default function CostComparison({
           const items = costLineItemsByPropertyId[property.id] ?? [];
           const summary = costSummaryByPropertyId[property.id];
           const shareRatio = summary?.hasCostShare ? Number(summary.sharePercent) / 100 : 1;
-          const utilitiesUnknown = items.some((item) => item.category === 'monthly' && isUnknown(item) && isUtility(item));
+          const utilities = utilityCostBreakdown(items, shareRatio);
+          const utilitiesUnknown = utilities.hasUnknown;
           const requiredMatcher = (item) => !isRent(item) && !isInsurance(item) && !isUtility(item);
           const total = summary?.monthlyMin == null
             ? 'Unknown'
@@ -124,10 +132,21 @@ export default function CostComparison({
               <dl className="border-t border-ink/15 pt-2">
                 <CostLine label={summary?.hasCostShare ? 'Your rent share' : 'Rent'} value={monthlyAmount(items, isRent, shareRatio)} />
                 <CostLine label="Insurance" value={monthlyAmount(items, isInsurance, shareRatio)} />
-                <CostLine label={summary?.hasCostShare ? 'Your utilities share' : 'Utilities'} value={utilityAmount(items, shareRatio)} warning={utilitiesUnknown} />
+                <CostLine label={summary?.hasCostShare ? 'Your utilities share' : 'Utilities'} value={utilityAmount(utilities)} warning={utilitiesUnknown} />
                 <CostLine label="Required extras" value={monthlyAmount(items, requiredMatcher, shareRatio)} />
               </dl>
-              {utilitiesUnknown && <p className="mt-2 text-xs text-ink/55">Utilities aren&rsquo;t included in this estimate.</p>}
+              {utilities.includedLabels.length > 0 && (
+                <p className="mt-2 text-xs font-semibold text-ink/65">
+                  Included in rent: {naturalList(utilities.includedLabels)}
+                </p>
+              )}
+              {utilitiesUnknown && (
+                <p className="mt-1 text-xs text-ink/55">
+                  {utilities.includedLabels.length > 0
+                    ? 'Other utility costs aren’t included in this estimate yet.'
+                    : 'Utilities aren’t included in this estimate.'}
+                </p>
+              )}
               {!readOnly && (
                 <button type="button" onClick={() => setEditingId(editingId === property.id ? null : property.id)} className="mt-3 text-xs font-bold underline decoration-2 underline-offset-4">
                   {editingId === property.id ? 'Close utility editor' : 'Add utility details'}

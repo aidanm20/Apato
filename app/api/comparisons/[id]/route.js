@@ -48,3 +48,17 @@ export async function PATCH(request, { params }) {
 
   return Response.json({ comparison: data });
 }
+
+export async function DELETE(request, { params }) {
+  const { id } = await params;
+  const comparison = await authorizeComparison(id);
+  if (!comparison) {
+    return Response.json({ error: 'Not found' }, { status: 404 });
+  }
+
+  const { error } = await supabase.from('comparisons').delete().eq('id', id);
+  if (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+  return Response.json({ ok: true });
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeComparison } from '@/lib/decisionAnalysis';
+import { analyzeComparison, requirementsFromProfile } from '@/lib/decisionAnalysis';
 import { createDecisionState } from '@/lib/decisionState';
 import { chooseDecisionAction } from '@/lib/decisionOrchestrator';
 import {
@@ -47,6 +47,15 @@ function fixture() {
 }
 
 describe('comparison decision vertical slice', () => {
+  it('does not create opposite laundry requirements from legacy profile answers', () => {
+    expect(requirementsFromProfile({
+      must_haves: ['In-unit laundry'],
+      avoid_conditions: ['Shared laundry'],
+    })).toEqual([
+      expect.objectContaining({ id: 'must_have_in_unit_laundry', field: 'laundry' }),
+    ]);
+  });
+
   it('asks only the highest-value trade-off for the acceptance fixture', () => {
     const analysis = analyzeComparison(fixture());
     const questions = analysis.interventions.filter((item) => item.type === 'ask_user');
@@ -334,5 +343,34 @@ describe('comparison decision vertical slice', () => {
     expect(() => ExplainResultSchema.parse({
       answer: 'B leads on commute.', cited_dimensions: ['commute'], uncertainty_note: null, state_patch: {}, next_action: 'show_results',
     })).toThrow();
+  });
+
+  it('drops unsupported legacy non-blocking unknowns when restoring decision state', () => {
+    const state = createDecisionState({
+      comparison: {
+        mode: 'comparison',
+        status: 'conversation',
+        decision_state: {
+          unknowns: {
+            decision_blocking: [],
+            verification: [],
+            non_blocking: [
+              {
+                id: 'legacy_dishwasher_A', property_id: 'A', property_label: 'A', field: 'dishwasher',
+                requirement_id: null, requirement_label: null, classification: 'non_blocking_unknown', reason: 'optional_fact_unconfirmed',
+              },
+              {
+                id: 'optional_commute_A', property_id: 'A', property_label: 'A', field: 'commute',
+                requirement_id: null, requirement_label: null, classification: 'non_blocking_unknown', reason: 'optional_fact_unconfirmed',
+              },
+            ],
+          },
+        },
+      },
+      properties: [{ id: 'A' }, { id: 'B' }],
+    });
+
+    expect(state.unknowns.non_blocking).toHaveLength(1);
+    expect(state.unknowns.non_blocking[0].field).toBe('commute');
   });
 });

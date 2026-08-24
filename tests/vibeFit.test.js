@@ -16,7 +16,7 @@ const profile = {
 
 const property = { id: 'B', label: 'B', lat: 40.75, lng: -73.98 };
 
-describe('Vibe Fit evidence', () => {
+describe('Vibe evidence', () => {
   it('turns verified nearby places into emoji tags and a qualitative verdict', () => {
     const vibe = createVibeFit({
       property,

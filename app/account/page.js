@@ -4,83 +4,141 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import RLButton from '@/components/RLButton';
 import Blob from '@/components/Blob';
+import { CrownBadge } from '@/components/results/PropertyCard';
 import { propertyLabel } from '@/lib/propertyLabel';
 import { HandDrawnUnderline } from '@/components/VisualPrimitives';
-
-const STATUS_LABEL = {
-  contact_first: 'Contact First',
-  apply: 'Apply',
-  schedule_visit: 'Schedule a Visit',
-  save: 'Save',
-  reject: 'Reject',
-  not_sure: 'Not Sure',
-};
 
 const COMPARISON_STATUS_LABEL = {
   draft: 'Adding listings',
   conversation: 'Setting priorities',
-  profile_confirmed: 'Ready to generate',
+  profile_confirmed: 'Ready to compare',
   generated: 'Results ready',
 };
 
-function ComparisonCard({ comparison, isMostRecent }) {
-  const totalOpenQuestions = comparison.comparison_properties.reduce((s, p) => s + p.openQuestionCount, 0);
-  const resultsHref = comparison.status === 'generated'
-    ? `/compare/${comparison.id}/results`
-    : `/compare/${comparison.id}`;
+function ListingName({ property }) {
+  const name = propertyLabel(property, 'Listing details pending');
+  const content = <span className="font-display font-bold leading-tight">{name}</span>;
+  if (property.source !== 'link' || !property.source_url) return content;
+  return (
+    <a href={property.source_url} target="_blank" rel="noreferrer" className="hover:text-signal hover:underline" title="Open original listing">
+      {content} <span aria-hidden="true">↗</span>
+    </a>
+  );
+}
+
+function ShareButton({ comparisonId }) {
+  const [state, setState] = useState('idle');
+
+  async function share() {
+    setState('working');
+    try {
+      const response = await fetch(`/api/comparisons/${comparisonId}/share`, { method: 'POST' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not create a share link.');
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(result.shareUrl);
+      else window.prompt('Copy this share link:', result.shareUrl);
+      setState('copied');
+      window.setTimeout(() => setState('idle'), 2500);
+    } catch {
+      setState('error');
+    }
+  }
 
   return (
-    <div className={`border-2 border-ink rounded-2xl bg-cream-raised p-4 ${isMostRecent ? 'shadow-[var(--shadow-sticker)]' : ''}`}>
-      <div className="flex items-center justify-between mb-2 gap-2">
-        <div>
-          {isMostRecent && <p className="text-xs font-bold uppercase tracking-wide text-ink/50 mb-0.5">Current Rental Case</p>}
-          <p className="font-display font-bold">{comparison.name ?? `Rental Case started ${new Date(comparison.created_at).toLocaleDateString()}`}</p>
+    <button type="button" onClick={share} disabled={state === 'working'} className="text-sm font-bold text-ink underline decoration-2 underline-offset-4 disabled:opacity-50">
+      {state === 'working' ? 'Creating link…' : state === 'copied' ? 'Link copied!' : state === 'error' ? 'Try sharing again' : 'Share'}
+    </button>
+  );
+}
+
+function ComparisonCard({ comparison, isMostRecent, onDelete, deleting }) {
+  const resultsHref = comparison.status === 'generated' ? `/compare/${comparison.id}/results` : `/compare/${comparison.id}`;
+  const crownByPropertyId = comparison.crownByPropertyId ?? {};
+
+  return (
+    <article className={`rounded-2xl border-2 border-ink bg-cream-raised p-4 ${isMostRecent ? 'shadow-[var(--shadow-sticker)]' : ''}`}>
+      <header className="mb-4">
+        {isMostRecent && <p className="mb-0.5 text-xs font-bold uppercase tracking-wide text-ink/50">Current Shortlist</p>}
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="min-w-0 font-display font-bold">{comparison.name ?? `Shortlist started ${new Date(comparison.created_at).toLocaleDateString()}`}</h2>
+          <span className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-bold">
+            {COMPARISON_STATUS_LABEL[comparison.status] ?? comparison.status}
+          </span>
         </div>
-        <span className="text-xs font-semibold text-ink/60 shrink-0">{COMPARISON_STATUS_LABEL[comparison.status] ?? comparison.status}</span>
+      </header>
+
+      <div className="space-y-2">
+        {comparison.comparison_properties.map((property) => {
+          const nickname = String(property.nickname ?? '').trim();
+          const image = property.image_urls?.find(Boolean);
+          return (
+            <div key={property.id} className="flex items-center gap-3 rounded-xl border-2 border-ink/10 bg-white p-2.5">
+              {image ? (
+                // eslint-disable-next-line @next/next/no-img-element -- arbitrary external listing photos cannot be allowlisted
+                <img src={image} alt="" className="h-14 w-20 shrink-0 rounded-lg border border-ink/15 object-cover" />
+              ) : (
+                <div className="grid h-14 w-20 shrink-0 place-items-center rounded-lg border border-dashed border-ink/25 bg-cream text-[10px] font-semibold text-ink/40">No photo</div>
+              )}
+              <div className="min-w-0 flex-1 text-sm">
+                <ListingName property={property} />
+                {nickname && property.address && <p className="mt-0.5 truncate text-xs font-semibold text-ink/45">{property.address}</p>}
+              </div>
+              <CrownBadge
+                rank={crownByPropertyId[property.id] === 'gold' ? 1 : crownByPropertyId[property.id] === 'silver' ? 2 : null}
+                tied={crownByPropertyId[property.id] === 'tie'}
+                compact
+              />
+            </div>
+          );
+        })}
       </div>
 
-      <div className="space-y-1 mb-3">
-        {comparison.comparison_properties.map((p) => (
-          <div key={p.id} className="flex items-center justify-between text-sm">
-            <span className="truncate">{propertyLabel(p, 'Property (address pending)')}</span>
-            <span className="flex items-center gap-2 flex-shrink-0">
-              {p.openQuestionCount > 0 && (
-                <span className="text-ink text-xs font-semibold">{p.openQuestionCount} open question{p.openQuestionCount === 1 ? '' : 's'}</span>
-              )}
-              {p.decisionStatus && (
-                <span className="text-xs font-semibold bg-cream border-2 border-ink text-ink rounded-full px-2 py-0.5">{STATUS_LABEL[p.decisionStatus]}</span>
-              )}
-            </span>
-          </div>
-        ))}
-      </div>
+      {comparison.resultOutcome === 'tie' && <p className="mt-3 text-xs font-bold text-ink/55">Result: too close to call</p>}
 
-      {totalOpenQuestions > 0 && (
-        <p className="text-xs text-ink mb-3">
-          {totalOpenQuestions} question{totalOpenQuestions === 1 ? '' : 's'} still worth confirming before you decide.
-        </p>
-      )}
-
-      <Link href={resultsHref} className="text-sm font-bold text-signal hover:underline">
-        {comparison.status === 'generated' ? 'View results' : 'Continue'}
-      </Link>
-    </div>
+      <footer className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <Link href={resultsHref} className="text-sm font-bold text-signal underline decoration-2 underline-offset-4">
+          {comparison.status === 'generated' ? 'View results' : 'Continue'}
+        </Link>
+        {comparison.status === 'generated' && <ShareButton comparisonId={comparison.id} />}
+        <button type="button" disabled={deleting} onClick={() => onDelete(comparison)} className="text-sm font-bold text-coral underline decoration-2 underline-offset-4 disabled:opacity-50">
+          {deleting ? 'Deleting…' : 'Delete'}
+        </button>
+      </footer>
+    </article>
   );
 }
 
 export default function AccountPage() {
   const [comparisons, setComparisons] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
     fetch('/api/comparisons')
-      .then((r) => r.json())
+      .then((response) => response.json())
       .then((data) => {
         if (data.error) throw new Error(data.error);
         setComparisons(data.comparisons);
       })
-      .catch((err) => setError(err.message));
+      .catch((requestError) => setError(requestError.message));
   }, []);
+
+  async function deleteComparison(comparison) {
+    const label = comparison.name ?? `the shortlist from ${new Date(comparison.created_at).toLocaleDateString()}`;
+    if (!window.confirm(`Delete ${label}? This cannot be undone.`)) return;
+    setDeletingId(comparison.id);
+    setError('');
+    try {
+      const response = await fetch(`/api/comparisons/${comparison.id}`, { method: 'DELETE' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Could not delete this shortlist.');
+      setComparisons((current) => current.filter((item) => item.id !== comparison.id));
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   return (
     <main className="relative min-h-screen overflow-hidden">
@@ -89,29 +147,21 @@ export default function AccountPage() {
       <Blob top="15%" left="6%" color="coral" size={190} shape={2} opacity={0.28} />
       <Blob top="65%" left="80%" color="signal" size={210} shape={3} opacity={0.25} />
 
-      <div className="relative px-6 py-10 max-w-3xl mx-auto">
-      <div className="flex items-center justify-between mb-6 gap-3 flex-wrap">
-        <h1 className="font-display font-extrabold text-2xl">
-          My <HandDrawnUnderline variant={2}>Rental Cases</HandDrawnUnderline>
-        </h1>
-        <RLButton href="/compare/new">Start a New Rental Case</RLButton>
-      </div>
+      <div className="relative mx-auto max-w-3xl px-6 py-10">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <h1 className="font-display text-2xl font-extrabold">My <HandDrawnUnderline variant={2}>Shortlists</HandDrawnUnderline></h1>
+          <RLButton href="/compare/new">Start a New Shortlist</RLButton>
+        </div>
 
-      {error && <p className="text-coral text-sm mb-4 font-semibold">{error}</p>}
+        {error && <p role="alert" className="mb-4 text-sm font-semibold text-coral">{error}</p>}
+        {comparisons === null && !error && <p className="text-ink/60">Loading...</p>}
+        {comparisons?.length === 0 && <p className="text-ink/60">You haven&rsquo;t started a Shortlist yet. <Link href="/compare/new" className="font-semibold text-signal underline">Start one now</Link>.</p>}
 
-      {comparisons === null && !error && <p className="text-ink/60">Loading...</p>}
-
-      {comparisons?.length === 0 && (
-        <p className="text-ink/60">
-          You haven&rsquo;t started a Rental Case yet. <Link href="/compare/new" className="text-signal font-semibold underline">Start one now</Link>.
-        </p>
-      )}
-
-      <div className="space-y-4">
-        {comparisons?.map((c, i) => (
-          <ComparisonCard key={c.id} comparison={c} isMostRecent={i === 0} />
-        ))}
-      </div>
+        <div className="space-y-4">
+          {comparisons?.map((comparison, index) => (
+            <ComparisonCard key={comparison.id} comparison={comparison} isMostRecent={index === 0} onDelete={deleteComparison} deleting={deletingId === comparison.id} />
+          ))}
+        </div>
       </div>
     </main>
   );
