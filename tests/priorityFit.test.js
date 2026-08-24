@@ -1,129 +1,120 @@
 import { describe, expect, it } from 'vitest';
-import { commuteFitScore, computePriorityFit, monthlyAffordabilityScore } from '@/lib/priorityFit';
+import { computePriorityFit, commuteFitScore, monthlyAffordabilityScore } from '@/lib/priorityFit';
 
-function contextFor(properties) {
+const properties = [
+  { id: 'A', label: 'A', missing_fields: [], fact_states: {} },
+  { id: 'B', label: 'B', missing_fields: [], fact_states: {} },
+];
+
+function context(overrides = {}) {
   return {
-    costLineItemsByPropertyId: Object.fromEntries(properties.map((p) => [p.id, []])),
-    costSummaryByPropertyId: {
-      A: { monthlyMin: 2762, monthlyMax: 2770, moveInMin: 2750, moveInMax: 2750 },
-      B: { monthlyMin: 3012, monthlyMax: 3020, moveInMin: 3000, moveInMax: 3000 },
-    },
-    commuteByPropertyId: {
-      A: { durationMinutes: 34 },
-      B: { durationMinutes: 18 },
-    },
+    costLineItemsByPropertyId: { A: [], B: [] },
+    costSummaryByPropertyId: { A: { monthlyMax: 2500, moveInMax: 5000 }, B: { monthlyMax: 3000, moveInMax: 6000 } },
+    commuteByPropertyId: { A: { durationMinutes: 40, mode: 'drive' }, B: { durationMinutes: 20, mode: 'drive' } },
     amenitiesByPropertyId: { A: {}, B: {} },
     amenityCategories: [],
+    vibeFitsByPropertyId: {},
+    ...overrides,
   };
 }
 
-describe('priorityFit characterization', () => {
-  const properties = [
-    { id: 'A', rent: 2750, sqft: 600, missing_fields: [] },
-    { id: 'B', rent: 3000, sqft: 600, missing_fields: [] },
-  ];
-
-  it('scores both properties at full monthly affordability when both totals fit the budget', () => {
-    const scores = computePriorityFit(properties, { monthly_budget: 3200, priorities: [] }, contextFor(properties));
-
-    expect(scores.A.dims.monthly_affordability.score).toBe(100);
-    expect(scores.B.dims.monthly_affordability.score).toBe(100);
-  });
-
-  it('uses the saved dimension weights and deterministic commute formula', () => {
-    const scores = computePriorityFit(properties, {
+describe('unified priority scoring', () => {
+  it('uses one shared denominator and records each dimension impact', () => {
+    const profile = {
       monthly_budget: 3200,
-      priorities: [
-        { dimension: 'monthly_affordability', weight: 5 },
-        { dimension: 'commute', weight: 2 },
-      ],
-    }, contextFor(properties));
-
+      commute_destination_address: 'Work',
+      commute_mode: 'drive',
+      structured_requirements: [{ id: 'comfortable_monthly_budget', desired_value: 2600 }],
+      priorities: [{ dimension: 'monthly_affordability', weight: 5 }, { dimension: 'commute', weight: 1 }],
+    };
+    const scores = computePriorityFit(properties, profile, context());
     expect(scores.A.dims.monthly_affordability.weight).toBe(8);
-    expect(scores.A.dims.commute).toEqual({ score: 32, weight: 3.2 });
-    expect(scores.B.dims.commute).toEqual({ score: 64, weight: 3.2 });
-    expect(scores.B.overall_score).toBeGreaterThan(scores.A.overall_score);
+    expect(scores.A.dims.commute).toMatchObject({ score: 20, weight: 1.6, included: true });
+    expect(scores.B.dims.commute).toMatchObject({ score: 60, weight: 1.6, included: true });
+    expect(scores.A.base_score).toBeCloseTo(86.7, 1);
+    expect(scores.B.base_score).toBeCloseTo(76.7, 1);
+    expect(scores.A.overall_score).toBe(scores.A.base_score);
   });
 
-  it('keeps unknown pet and parking information at the current neutral scores', () => {
-    const scores = computePriorityFit(properties, {
-      has_pet: true,
-      needs_parking: true,
-      priorities: [],
-    }, contextFor(properties));
-
-    expect(scores.A.dims.pet_fit.score).toBe(50);
-    expect(scores.A.dims.parking_fit.score).toBe(50);
-  });
-
-  it('uses a bounded pairwise adjustment without overwriting saved weights', () => {
-    const profile = {
-      monthly_budget: 3200,
-      priorities: [
-        { dimension: 'monthly_affordability', weight: 3 },
-        { dimension: 'commute', weight: 3 },
-      ],
-      pairwise_preferences: [{
-        id: 'monthly_rent_vs_commute', left: 'monthly_rent', right: 'commute', preferred: 'commute',
-        tolerance: null, source: 'chip', evidence_text: 'Shorter commute',
-      }],
-    };
-    const scores = computePriorityFit(properties, profile, contextFor(properties));
-
-    expect(scores.A.dims.monthly_affordability.weight).toBeCloseTo(4);
-    expect(scores.A.dims.commute.weight).toBeCloseTo(5.6);
-    expect(profile.priorities).toEqual([
-      { dimension: 'monthly_affordability', weight: 3 },
-      { dimension: 'commute', weight: 3 },
-    ]);
-  });
-
-  it('keeps lifestyle evidence separate from the main fit score', () => {
-    const baseContext = contextFor(properties);
-    const baseline = computePriorityFit(properties, { monthly_budget: 3200, priorities: [] }, baseContext);
-    const lifestyleContext = {
-      ...baseContext,
-      amenityCategories: [{
-        key: 'daily_grocery',
-        type: 'supermarket',
-        label: 'Groceries',
-        weight: 4,
-        contributes_to_overall: false,
-      }],
-      amenitiesByPropertyId: {
-        A: { daily_grocery: [] },
-        B: { daily_grocery: [{ lat: 40.75, lng: -73.98 }] },
+  it('keeps conflicts ranked, applies -20/-30, and caps the applied total at -60', () => {
+    const withFacts = properties.map((property) => ({
+      ...property,
+      fact_states: {
+        air_conditioning: { status: 'confirmed_present', value: false },
+        laundry: { status: 'confirmed_present', value: 'shared' },
+        dishwasher: { status: 'confirmed_present', value: false },
       },
-    };
-    const withLifestyle = computePriorityFit(properties, { monthly_budget: 3200, priorities: [] }, lifestyleContext);
-
-    expect(withLifestyle.A.overall_score).toBe(baseline.A.overall_score);
-    expect(withLifestyle.B.overall_score).toBe(baseline.B.overall_score);
-    expect(withLifestyle.A.dims.amenity_daily_grocery).toMatchObject({
-      contributes_to_overall: false,
-      weight: 4,
-    });
+    }));
+    const requirements = [
+      { id: 'ac', field: 'air_conditioning', kind: 'dealbreaker', strength: 'firm', prohibited_values: [false], label: 'AC required', exceptions: [] },
+      { id: 'l', field: 'laundry', kind: 'dealbreaker', strength: 'firm', prohibited_values: ['shared'], label: 'No shared laundry', exceptions: [] },
+      { id: 'd', field: 'dishwasher', kind: 'requirement', strength: 'firm', desired_value: true, label: 'Dishwasher', exceptions: [] },
+    ];
+    const scores = computePriorityFit(withFacts, { structured_requirements: requirements }, context());
+    expect(scores.A.requirement_status).toBe('conflicts');
+    expect(scores.A.nominal_penalty).toBe(-80);
+    expect(scores.A.applied_penalty).toBe(-60);
+    expect(scores.A.overall_score).toBe(0);
+    expect(scores.A.score_modifiers.filter((item) => item.status === 'conflicts')).toHaveLength(3);
   });
 
-  it('uses comfortable-to-maximum progressive monthly scoring', () => {
-    const profile = {
-      monthly_budget: 3100,
-      structured_requirements: [{ id: 'comfortable_monthly_budget', desired_value: 2800 }],
-    };
+  it('does not guess on an unknown firm requirement', () => {
+    const scores = computePriorityFit(properties, {
+      structured_requirements: [{ id: 'dishwasher', field: 'dishwasher', kind: 'requirement', strength: 'firm', desired_value: true, label: 'Dishwasher', exceptions: [] }],
+    }, context());
+    expect(scores.A.requirement_status).toBe('conditional');
+    expect(scores.A.applied_penalty).toBe(0);
+    expect(scores.A.score_modifiers[0]).toMatchObject({ status: 'unknown', nominal_amount: 0 });
+  });
+
+  it('does not flag a comfortably-under-budget listing only because utilities need confirmation', () => {
+    const scores = computePriorityFit(properties, { monthly_budget: 4300 }, context({
+      costLineItemsByPropertyId: {
+        A: [{ category: 'monthly', label: 'Utilities', source: 'needs_confirmation' }],
+        B: [{ category: 'monthly', label: 'Electricity', source: 'needs_confirmation' }],
+      },
+      costSummaryByPropertyId: { A: { monthlyMax: 2812 }, B: { monthlyMax: 2962 } },
+    }));
+    expect(scores.A.requirement_status).toBe('clear');
+    expect(scores.B.requirement_status).toBe('clear');
+    expect(scores.A.score_modifiers).toEqual([]);
+    expect(scores.A.dims.monthly_affordability.included).toBe(true);
+    expect(scores.B.dims.monthly_affordability.included).toBe(true);
+  });
+
+  it('lets Day-to-day importance change the base score and ranking while cuisine stays a bonus', () => {
+    const shared = context({
+      costSummaryByPropertyId: { A: { monthlyMax: 3500 }, B: { monthlyMax: 2500 } },
+      vibeFitsByPropertyId: {
+        A: { evidence: [{ id: 'a:grocery', category_key: 'grocery', label: 'Groceries', score: 100, role: 'primary', importance: 2 }, { id: 'a:food', category_key: 'food', label: 'Korean food', score: 100, role: 'bonus', importance: 0.5 }] },
+        B: { evidence: [{ id: 'b:grocery', category_key: 'grocery', label: 'Groceries', score: 50, role: 'primary', importance: 2 }, { id: 'b:food', category_key: 'food', label: 'Korean food', score: 0, role: 'bonus', importance: 0.5 }] },
+      },
+    });
+    const base = { monthly_budget: 4000, structured_requirements: [{ id: 'comfortable_monthly_budget', desired_value: 2500 }], lifestyle_preferences: { interests: ['cafes'] } };
+    const low = computePriorityFit(properties, { ...base, priorities: [{ dimension: 'monthly_affordability', weight: 5 }, { dimension: 'day_to_day', weight: 1 }] }, shared);
+    const high = computePriorityFit(properties, { ...base, priorities: [{ dimension: 'monthly_affordability', weight: 5 }, { dimension: 'day_to_day', weight: 5 }] }, shared);
+    expect(low.B.base_score).toBeGreaterThan(low.A.base_score);
+    expect(high.A.base_score).toBeGreaterThan(high.B.base_score);
+    expect(high.A.dims.day_to_day.source.categories.map((item) => item.key)).toEqual(['grocery']);
+  });
+
+  it('excludes a normal dimension for all listings when one value is unreliable and omits Space by default', () => {
+    const scores = computePriorityFit(properties, {
+      monthly_budget: 3200,
+      commute_destination_address: 'Work',
+      commute_mode: 'drive',
+    }, context({ commuteByPropertyId: { A: { durationMinutes: 20, mode: 'drive' }, B: {} } }));
+    expect(scores.A.dims.commute.included).toBe(false);
+    expect(scores.B.dims.commute.included).toBe(false);
+    expect(scores.A.dims.commute.impact).toBe(0);
+    expect(scores.A.dims.space).toBeUndefined();
+  });
+
+  it('supports progressive monthly scoring and optional commute targets', () => {
+    const profile = { monthly_budget: 3100, structured_requirements: [{ id: 'comfortable_monthly_budget', desired_value: 2800 }] };
     expect(monthlyAffordabilityScore({ monthlyMax: 2800 }, profile)).toBe(100);
     expect(monthlyAffordabilityScore({ monthlyMax: 2950 }, profile)).toBe(85);
     expect(monthlyAffordabilityScore({ monthlyMax: 3100 }, profile)).toBe(70);
-    expect(monthlyAffordabilityScore({ monthlyMax: 3565 }, profile)).toBe(0);
-  });
-
-  it('uses an optional commute target and excludes an unknown move-in budget', () => {
-    expect(commuteFitScore({ durationMinutes: 25 }, {
-      structured_requirements: [{ id: 'commute_target', desired_value: 30 }],
-    })).toBe(100);
-    expect(commuteFitScore({ durationMinutes: 40 }, {
-      structured_requirements: [{ id: 'commute_target', desired_value: 30 }],
-    })).toBe(80);
-    const scores = computePriorityFit(properties, { monthly_budget: 3200 }, contextFor(properties));
-    expect(scores.A.dims.movein_affordability).toBeUndefined();
+    expect(commuteFitScore({ durationMinutes: 40 }, { structured_requirements: [{ id: 'commute_target', desired_value: 30 }] })).toBe(80);
   });
 });

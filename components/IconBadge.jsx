@@ -1,4 +1,5 @@
 const COLOR = {
+  cream: 'var(--color-cream)',
   zest: 'var(--color-zest)',
   iris: 'var(--color-iris)',
   coral: 'var(--color-coral)',

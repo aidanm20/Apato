@@ -46,4 +46,35 @@ describe('requirement verification', () => {
     expect(questions.some((question) => /on-site parking/i.test(question))).toBe(true);
     expect(questions.some((question) => /35 lb/i.test(question))).toBe(true);
   });
+
+  it('treats the renamed noise dealbreaker as an indoor fact that needs direct confirmation', () => {
+    const estimatedProperty = {
+      fact_states: {
+        quiet_enough: { status: 'estimated', value: false, source: 'neighborhood_context' },
+      },
+    };
+    const profile = { avoid_conditions: ['Loud inside the apartment'] };
+
+    expect(selectedRequirementChecks(estimatedProperty, profile)).toEqual([
+      expect.objectContaining({
+        label: 'Loud inside the apartment',
+        status: 'unknown',
+      }),
+    ]);
+    expect(verificationQuestionsForProfile(estimatedProperty, profile)).toContain(
+      'With the windows closed, is street or building noise clearly noticeable inside the unit during the day or evening?',
+    );
+  });
+
+  it('keeps legacy noisy-street answers working under the indoor-noise rule', () => {
+    const property = {
+      fact_states: {
+        quiet_enough: { status: 'confirmed_absent', value: false, source: 'user' },
+      },
+    };
+
+    expect(selectedRequirementChecks(property, { avoid_conditions: ['Busy or noisy street'] })).toEqual([
+      expect.objectContaining({ status: 'conflicts', message: 'Street or building noise is a concern' }),
+    ]);
+  });
 });

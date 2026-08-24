@@ -17,7 +17,7 @@ function IconButton({ label, onClick, disabled, tone = 'ink', children }) {
       disabled={disabled}
       title={label}
       aria-label={label}
-      className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-ink/25 text-ink/55 transition-colors disabled:opacity-40 ${toneClass}`}
+      className={`grid h-7 w-7 shrink-0 place-items-center rounded-full text-ink/45 transition-colors disabled:opacity-40 ${toneClass}`}
     >
       {children}
     </button>
@@ -119,7 +119,7 @@ export function QuestionRow({ comparisonId, question, title, onAnswered, onDelet
 
   if (question.status === 'answered') {
     return (
-      <div className="group flex items-start justify-between gap-2 text-sm py-2.5 border-b-2 border-ink/15 last:border-b-0">
+      <div className="group my-1.5 flex items-start justify-between gap-2 rounded-xl bg-ink/[0.035] px-3 py-2.5 text-sm">
         <div className="min-w-0">
           <p className="text-ink/60 line-through">{question.question_text}</p>
           <p className="text-moss text-xs font-semibold mt-0.5">Answer: {question.answer_text}</p>
@@ -132,7 +132,7 @@ export function QuestionRow({ comparisonId, question, title, onAnswered, onDelet
   }
 
   return (
-    <div className="text-sm py-3 border-b-2 border-ink/15 last:border-b-0">
+    <div className="my-1.5 rounded-xl bg-ink/[0.035] px-3 py-3 text-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           {title && <p className="text-[11px] font-bold uppercase tracking-wide text-ink/50 mb-0.5">{title}</p>}
@@ -150,7 +150,7 @@ export function QuestionRow({ comparisonId, question, title, onAnswered, onDelet
       <button
         type="button"
         onClick={() => setAnswering((a) => !a)}
-        className="mt-2 rounded-full border-2 border-ink/25 px-3 py-1 text-xs font-bold text-ink/65 hover:border-ink hover:bg-cream hover:text-ink"
+        className="mt-2 text-xs font-bold text-ink/65 underline decoration-2 underline-offset-4 hover:text-ink"
       >
         {answering ? 'Cancel' : 'I got an answer'}
       </button>
@@ -202,7 +202,7 @@ export function AddQuestion({ comparisonId, propertyId, onAdded }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="rounded-full border-2 border-dashed border-signal/50 px-3 py-1.5 text-xs font-bold text-signal hover:border-signal hover:bg-signal/5"
+        className="px-1 py-1.5 text-xs font-bold text-signal underline decoration-2 underline-offset-4 hover:text-ink"
       >
         + Add your own question
       </button>

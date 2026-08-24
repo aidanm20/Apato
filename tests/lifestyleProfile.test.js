@@ -4,6 +4,7 @@ import {
   lifestyleAmenityCategories,
   lifestyleGreetingLine,
   lifestylePreferencesFromProfile,
+  lifestyleSummaryItems,
   normalizeLifestylePreferences,
   prioritiesFromLifestyle,
 } from '@/lib/lifestyleProfile';
@@ -57,6 +58,36 @@ describe('home and lifestyle preferences', () => {
     expect(lifestyleGreetingLine({ lifestyle_preferences: {} })).toBeNull();
   });
 
+  it('keeps word-limited custom day-to-day choices without inventing unsupported scoring categories', () => {
+    const lifestyle = normalizeLifestylePreferences({
+      interests: ['parks', 'other'],
+      other_interest: 'public library pottery studio swimming pool community garden extra',
+      cuisines: ['other'],
+      other_cuisine: 'Thai',
+      grocery_habit: 'other',
+      other_grocery_habit: 'Farmers market on weekends',
+      home_environment: 'other',
+      other_home_environment: 'Calm inside social nearby',
+    });
+    const categories = lifestyleAmenityCategories({ lifestyle_preferences: lifestyle });
+    const summary = lifestyleSummaryItems({ lifestyle_preferences: lifestyle });
+
+    expect(lifestyle.other_interest).toBe('public library pottery studio swimming pool community garden');
+    expect(categories).not.toContainEqual(expect.objectContaining({ key: 'interest_other' }));
+    expect(categories).toContainEqual(expect.objectContaining({
+      key: 'cuisine_other',
+      label: 'Thai food',
+      keyword: 'Thai restaurant',
+      role: 'bonus',
+    }));
+    expect(summary).toMatchObject({
+      interests: ['Parks & outdoors', 'public library pottery studio swimming pool community garden'],
+      cuisines: ['Thai'],
+      groceryHabit: 'Farmers market on weekends',
+      homeEnvironment: 'Calm inside social nearby',
+    });
+  });
+
   it('separates home environment from nearby amenities and treats cuisine as a bonus', () => {
     const lifestyle = normalizeLifestylePreferences({
       interests: ['quiet_time', 'restaurants_takeout', 'parks'],
@@ -72,8 +103,10 @@ describe('home and lifestyle preferences', () => {
     expect(categories).toEqual(expect.arrayContaining([
       expect.objectContaining({ key: 'daily_grocery', weight: 4, contributes_to_overall: false }),
       expect.objectContaining({ key: 'cuisine_japanese', role: 'bonus', weight: 0.5 }),
-      expect.objectContaining({ key: 'home_activity', role: 'context', preference: 'peace_quiet' }),
+      expect.objectContaining({ key: 'energy_nightlife', role: 'energy_signal', provider: 'google_places' }),
+      expect.objectContaining({ key: 'energy_major_roads', role: 'energy_signal', provider: 'mapbox_streets' }),
     ]));
+    expect(categories).not.toContainEqual(expect.objectContaining({ key: 'home_activity' }));
     expect(lifestyleAcknowledgement(lifestyle)).toContain('walkable groceries');
   });
 

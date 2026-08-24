@@ -83,7 +83,7 @@ describe('Vibe Fit evidence', () => {
     ]);
   });
 
-  it('scores a quiet-home preference from nearby activity instead of treating it as an amenity wish', () => {
+  it('scores neighborhood energy from nightlife, commercial activity, and major roads together', () => {
     const quietProfile = {
       lifestyle_preferences: {
         interests: [],
@@ -96,13 +96,22 @@ describe('Vibe Fit evidence', () => {
       property,
       propertyLabel: 'B',
       profile: quietProfile,
-      amenitiesByCategory: { home_activity: [] },
+      amenitiesByCategory: {
+        energy_nightlife: [],
+        energy_restaurants: [],
+        energy_cafes: [],
+        energy_shops: [],
+        energy_major_roads: [],
+      },
     });
 
     expect(vibe.evidence).toContainEqual(expect.objectContaining({
-      category_key: 'home_activity',
-      role: 'context',
-      score: 100,
+      category_key: 'neighborhood_energy',
+      role: 'primary',
+      score: expect.any(Number),
+      signals: expect.objectContaining({ available: true }),
     }));
+    expect(vibe.evidence.find((item) => item.category_key === 'neighborhood_energy')?.score).toBeGreaterThan(90);
+    expect(vibe.version).toBe(3);
   });
 });

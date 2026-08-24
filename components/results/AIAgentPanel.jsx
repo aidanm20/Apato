@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Chip from '@/components/Chip';
 import RLButton from '@/components/RLButton';
-import IconBadge from '@/components/IconBadge';
+import Rae from '@/components/Rae';
 
 const SUGGESTIONS = [
   'Why is the top match ranked higher?',
@@ -43,7 +43,9 @@ export default function AIAgentPanel({ comparisonId }) {
 
   return (
     <section className="relative mt-4 bg-cream-raised border-2 border-ink rounded-2xl px-5 pb-5 pt-5">
-      <IconBadge icon="match" color="signal" size={58} sticker className="absolute -top-4 left-5 rotate-3" />
+      <span className="absolute -top-6 left-5 flex h-16 w-16 rotate-3 items-end justify-center overflow-hidden rounded-full border-4 border-white bg-white shadow-[0_4px_10px_rgba(21,22,27,0.24)]">
+        <Rae size={58} expression="happy" followPointer className="translate-y-1" />
+      </span>
       <div className="flex items-center min-h-8 pl-16 mb-1">
         <h2 className="font-display font-bold text-xl">Ask Rae</h2>
       </div>

@@ -2,28 +2,24 @@
 
 import { useEffect, useRef, useState } from 'react';
 import IconBadge from '@/components/IconBadge';
+import { PROPERTY_COLOR } from '@/lib/chartColors';
 
-function winnerText(row, properties) {
-  if (row.status === 'unknown') return 'Not enough info';
-  if (row.status === 'tie') return 'About even';
-  const labels = row.winnerIds.map((id) => {
-    const index = properties.findIndex((property) => property.id === id);
-    return String.fromCharCode(65 + Math.max(0, index));
-  });
-  return row.status === 'shared' ? `${labels.join(' & ')} share this one` : `${labels[0]} wins`;
+function letter(properties, id) {
+  return String.fromCharCode(65 + Math.max(0, properties.findIndex((property) => property.id === id)));
 }
 
-function valueLine(row, properties) {
-  const values = properties.map((property, index) => (
-    `${String.fromCharCode(65 + index)} ${row.valuesByPropertyId[property.id] ?? 'Unknown'}`
-  ));
-  let difference = '';
-  if (row.delta != null && row.status === 'winner') {
-    if (row.id === 'monthly') difference = ` · $${Math.round(row.delta).toLocaleString('en-US')} apart`;
-    if (row.id === 'commute') difference = ` · ${Math.round(row.delta)} min apart`;
-    if (row.id === 'movein') difference = ` · $${Math.round(row.delta).toLocaleString('en-US')} apart`;
-  }
-  return `${values.join(' · ')}${difference}`;
+function winnerText(row, properties) {
+  if (row.status === 'tie') return 'About even';
+  if (row.status === 'unknown') return 'Not scored yet';
+  const winners = row.winnerIds.map((id) => letter(properties, id));
+  return winners.length > 1 ? `${winners.join(' & ')} share this one` : `${winners[0]} wins`;
+}
+
+function winnerStyle(row, properties) {
+  if (!['winner', 'shared'].includes(row.status)) return undefined;
+  const colors = row.winnerIds.map((id) => PROPERTY_COLOR[Math.max(0, properties.findIndex((property) => property.id === id)) % PROPERTY_COLOR.length]);
+  if (colors.length === 1) return { backgroundColor: colors[0], color: '#fff' };
+  return { background: `linear-gradient(90deg, ${colors.map((color, index) => `${color} ${(index / colors.length) * 100}%, ${color} ${((index + 1) / colors.length) * 100}%`).join(', ')})`, color: '#fff' };
 }
 
 export default function PriorityFit({ properties, insights, animate = false, onRevealComplete }) {
@@ -44,50 +40,53 @@ export default function PriorityFit({ properties, insights, animate = false, onR
     return () => observer.disconnect();
   }, [animate]);
 
-  if (properties.length < 2 || !insights?.matchups?.length) return null;
-  const top = insights.ranking[0];
-  const second = insights.ranking[1];
-  const overall = !top || top.score == null || second?.score == null || top.score === second.score
-    ? 'Too close to call'
-    : `${top.label} has ${top.score - second.score <= 3 ? 'a slight edge' : 'the edge'}`;
+  if (properties.length < 2 || !insights) return null;
+  const rows = [...(insights.biggestScoreDrivers ?? []), ...(insights.otherScoredPriorities ?? [])];
 
   return (
-    <section ref={sectionRef} id="priority-fit" className="relative mt-4 scroll-mt-10 bg-cream-raised border-2 border-ink rounded-2xl px-5 pb-5 pt-5">
+    <section ref={sectionRef} id="priority-fit" className="relative mt-4 scroll-mt-10 rounded-2xl border-2 border-ink bg-cream-raised px-5 pb-5 pt-5">
       <IconBadge icon="match" color="iris" size={64} sticker className="absolute -top-5 left-5 -rotate-3" />
-      <div className="flex items-center min-h-9 pl-[4.5rem] mb-1">
-        <h2 className="font-display font-bold text-xl">Where each one wins</h2>
-      </div>
-      <p className="text-sm text-ink/60 mb-5">The clearest differences, using the priorities and facts in this comparison.</p>
+      <div className="mb-1 flex min-h-9 items-center pl-[4.5rem]"><h2 className="font-display text-xl font-bold">Where each one wins</h2></div>
+      <p className="mb-5 text-sm text-ink/60">A quick read of the priorities that actually affect the final score.</p>
 
       <div className="divide-y-2 divide-ink/10 border-y-2 border-ink/10">
-        {insights.matchups.map((row, index) => (
+        {rows.map((row, index) => (
           <div
             key={row.id}
-            className={`grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center py-4 ${animate ? 'results-matchup-reveal' : ''} ${inView ? 'is-visible' : ''}`}
-            style={animate ? { animationDelay: `${index * 160}ms` } : undefined}
+            className={`grid gap-2 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center ${animate ? 'results-matchup-reveal' : ''} ${inView ? 'is-visible' : ''}`}
+            style={animate ? { animationDelay: `${index * 120}ms` } : undefined}
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <IconBadge icon={row.icon} color={row.id === 'monthly' ? 'zest' : row.id === 'commute' ? 'iris' : 'coral'} size={42} />
-              <div className="min-w-0">
-                <h3 className="font-display font-bold text-lg leading-tight">{row.label}</h3>
-                <p className="text-sm text-ink/55 truncate sm:whitespace-normal">{valueLine(row, properties)}</p>
-              </div>
+            <div className="flex items-center gap-3">
+              <IconBadge icon={row.icon} color="cream" size={42} />
+              <h3 className="font-display text-lg font-bold">{row.label}</h3>
             </div>
-            <span className={`justify-self-start sm:justify-self-end rounded-full border-2 border-ink px-3 py-1 text-sm font-bold ${row.status === 'unknown' ? 'bg-cream text-ink/55' : 'bg-zest'} ${animate && inView && row.status !== 'unknown' ? 'results-winner-pop' : ''}`}>
+            <span className={`justify-self-start rounded-full border-2 border-ink px-3 py-1 text-sm font-bold sm:justify-self-end ${['tie', 'unknown'].includes(row.status) ? 'bg-cream text-ink/55' : ''}`} style={winnerStyle(row, properties)}>
               {winnerText(row, properties)}
             </span>
           </div>
         ))}
-        <div
-          className={`flex items-center justify-between gap-3 py-5 ${animate ? 'results-matchup-reveal' : ''} ${inView ? 'is-visible' : ''}`}
-          style={animate ? { animationDelay: `${insights.matchups.length * 160}ms` } : undefined}
-          onAnimationEnd={onRevealComplete}
-        >
-          <span className="font-display font-extrabold text-lg">Overall</span>
-          <span className="font-display font-extrabold text-lg">{overall}</span>
+
+        {(insights.majorPenalties ?? []).map((item) => {
+          const propertyIndex = properties.findIndex((property) => property.id === item.propertyId);
+          return (
+            <div key={item.evidenceId} className="grid gap-2 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+              <div className="flex items-center gap-3">
+                <IconBadge icon="question" color="cream" size={42} />
+                <h3 className="font-display text-lg font-bold">{item.label}</h3>
+              </div>
+              <span className="justify-self-start rounded-full border-2 border-ink bg-coral px-3 py-1 text-sm font-bold text-white sm:justify-self-end">
+                <span style={{ color: PROPERTY_COLOR[propertyIndex % PROPERTY_COLOR.length] }} className="mr-1 rounded bg-white px-1">{item.optionLabel}</span>{item.applied_amount === item.nominal_amount ? item.applied_amount : `${item.nominal_amount} nominal · ${item.applied_amount} applied`} major penalty
+              </span>
+            </div>
+          );
+        })}
+
+        <div className="flex items-center justify-between gap-3 py-5" onAnimationEnd={onRevealComplete}>
+          <span className="font-display text-lg font-extrabold">Overall</span>
+          <span className="font-display text-lg font-extrabold">{insights.isTopTie ? 'Too close to call' : `${insights.ranking[0]?.label} has the edge`}</span>
         </div>
       </div>
-      <p className="mt-3 text-xs text-ink/45">Scores reflect your priorities, not the overall quality of the listing.</p>
+      <p className="mt-3 text-xs text-ink/45">Only shared, reliable scoring dimensions appear here. Open facts are listed below under “What could change the answer?”.</p>
     </section>
   );
 }

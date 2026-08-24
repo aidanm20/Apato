@@ -88,6 +88,12 @@ h1, h2, h3, h4 {
   100% { transform: scale(1); }
 }
 
+@keyframes results-crown-drop {
+  0% { opacity: 0; transform: translateY(-14px) rotate(-12deg) scale(0.65); }
+  70% { opacity: 1; transform: translateY(2px) rotate(-3deg) scale(1.08); }
+  100% { opacity: 1; transform: translateY(0) rotate(-6deg) scale(1); }
+}
+
 .results-top-reveal {
   animation: results-reveal-up 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -106,6 +112,10 @@ h1, h2, h3, h4 {
 
 .results-winner-pop {
   animation: results-winner-pop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.results-crown-drop {
+  animation: results-crown-drop 620ms 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .rl-chat-message-in {
@@ -219,7 +229,8 @@ h1, h2, h3, h4 {
   .results-card-reveal,
   .results-matchup-reveal,
   .results-matchup-reveal.is-visible,
-  .results-winner-pop {
+  .results-winner-pop,
+  .results-crown-drop {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;

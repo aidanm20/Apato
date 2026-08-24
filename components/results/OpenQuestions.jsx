@@ -13,6 +13,8 @@ function questionLabel(text) {
   if (/utilit|heat|hot water|electric|gas/i.test(value)) return 'Utilities';
   if (/broker|realtor fee/i.test(value)) return 'Broker fee';
   if (/dishwasher/i.test(value)) return 'Dishwasher';
+  if (/elevator|walk-up/i.test(value)) return 'Elevator';
+  if (/doorman|secure|controlled entry/i.test(value)) return 'Secure entry';
   if (/pet|dog|cat/i.test(value)) return 'Pet policy';
   if (/security deposit|upfront|move-in/i.test(value)) return 'Move-in costs';
   if (/application fee/i.test(value)) return 'Application fee';
@@ -52,6 +54,32 @@ export default function OpenQuestions({
 }) {
   const isSingle = properties.length === 1;
   const [visibleCountByPropertyId, setVisibleCountByPropertyId] = useState({});
+  const [otherOpen, setOtherOpen] = useState(false);
+  const [answerPrompt, setAnswerPrompt] = useState('');
+  const hasUtilityDriver = insights?.flipDrivers?.some((driver) => driver.type === 'utilities');
+  const waitingItems = (insights?.keyUncertainties ?? [])
+    .filter((item) => !(item.id === 'dimension:monthly_affordability' && hasUtilityDriver));
+  const visibleFlipDrivers = insights?.flipDrivers ?? [];
+
+  function openAnswerQuestions(item) {
+    setAnswerPrompt(item.label ?? item.title);
+    setOtherOpen(true);
+    window.setTimeout(() => {
+      document.getElementById('other-things-confirming')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 0);
+  }
+
+  function matchesAnswerPrompt(question) {
+    if (!answerPrompt) return false;
+    const text = String(question.question_text ?? '').toLowerCase();
+    const terms = String(answerPrompt).toLowerCase().split(/[,/]/).map((term) => term.trim()).filter((term) => term.length >= 4);
+    return terms.some((term) => {
+      const words = term.split(/\s+/).filter((word) => word.length >= 4);
+      return text.includes(term)
+        || (words.length > 0 && words.every((word) => text.includes(word)))
+        || (term.includes('secure entry') && /doorman|secure|controlled entry/.test(text));
+    });
+  }
 
   function showMore(propertyId) {
     setVisibleCountByPropertyId((prev) => ({
@@ -68,10 +96,26 @@ export default function OpenQuestions({
       </div>
       <p className="text-sm text-ink/60 mb-5">The open facts and trade-offs most likely to change the decision.</p>
 
-      {insights?.flipDrivers?.length > 0 && (
-        <div className={`grid gap-4 mb-5 ${insights.flipDrivers.length > 1 ? 'md:grid-cols-2' : ''}`}>
-          {insights.flipDrivers.map((driver) => (
-            <article key={driver.id} className="rounded-2xl border-2 border-ink bg-cream p-4">
+      {waitingItems.length > 0 && (
+        <div className={`mb-5 grid gap-3 ${waitingItems.length > 1 ? 'md:grid-cols-2' : ''}`}>
+          {waitingItems.map((item) => (
+            <article key={item.id} className="rounded-2xl border-2 border-ink bg-white p-4">
+              <h3 className="font-display font-bold">{item.title}</h3>
+              <p className="mt-1 text-sm text-ink/65">{item.body}</p>
+              {!readOnly && item.kind?.startsWith('requirement') && (
+                <button type="button" onClick={() => openAnswerQuestions(item)} className="mt-3 text-sm font-bold underline decoration-2 underline-offset-4">
+                  Add what you found
+                </button>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+
+      {visibleFlipDrivers.length > 0 && (
+        <div className={`grid gap-4 mb-5 ${visibleFlipDrivers.length > 1 ? 'md:grid-cols-2' : ''}`}>
+          {visibleFlipDrivers.map((driver) => (
+            <article key={driver.id} className="rounded-2xl border-2 border-ink bg-white p-4">
               <h3 className="font-display font-bold text-lg">{driver.title}</h3>
               <p className="mt-1 text-sm text-ink/65">{driver.body}</p>
               {driver.type === 'utilities' && !readOnly && (
@@ -94,21 +138,22 @@ export default function OpenQuestions({
         </div>
       )}
 
-      <details className="group rounded-2xl border-2 border-ink/20 bg-cream-raised px-4 py-3 open:pb-4">
+      <details id="other-things-confirming" open={otherOpen} onToggle={(event) => setOtherOpen(event.currentTarget.open)} className="group scroll-mt-6 rounded-2xl border-2 border-ink/20 bg-white px-4 py-3 open:pb-4">
         <summary className="cursor-pointer list-none flex items-center justify-between gap-3 font-display font-bold [&::-webkit-details-marker]:hidden">
           Other things worth confirming
           <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 border-ink/25 text-sm font-sans text-ink/50 group-open:rotate-45 transition-transform">+</span>
         </summary>
-        <div className="mt-3 space-y-4 border-t border-ink/15 pt-4">
+        <div className="mt-3 space-y-6 pt-2">
+          {answerPrompt && <p className="text-sm font-semibold text-ink/65">Choose a listing below and add what you found.</p>}
           {properties.map((property, index) => {
             const questions = [...(questionsByPropertyId?.[property.id] ?? [])]
               .filter((question) => question.status !== 'answered')
-              .sort((left, right) => questionPriority(right, profile) - questionPriority(left, profile));
+              .sort((left, right) => Number(matchesAnswerPrompt(right)) - Number(matchesAnswerPrompt(left)) || questionPriority(right, profile) - questionPriority(left, profile));
             const visibleCount = visibleCountByPropertyId[property.id] ?? QUESTIONS_PAGE_SIZE;
             const visibleQuestions = questions.slice(0, visibleCount);
             const remaining = questions.length - visibleQuestions.length;
             return (
-              <div key={property.id} className="rounded-xl border-2 border-ink/10 bg-cream px-3.5 py-3">
+              <div key={property.id} className="bg-white px-1 py-1">
                 <p className="mb-1.5 flex min-w-0 items-center gap-2">
                   <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border-2 border-ink text-[10px] font-bold text-white" style={{ backgroundColor: PROPERTY_COLOR[index % PROPERTY_COLOR.length] }}>
                     {String.fromCharCode(65 + index)}
@@ -117,7 +162,7 @@ export default function OpenQuestions({
                 </p>
                 {questions.length === 0 && <p className="text-sm text-ink/55 pl-8">Nothing important is waiting on an answer.</p>}
                 {visibleQuestions.map((question) => readOnly ? (
-                  <div key={question.id} className="border-b border-ink/10 py-2.5 last:border-0">
+                  <div key={question.id} className="my-1.5 rounded-xl bg-ink/[0.035] px-3 py-2.5">
                     <p className="text-xs font-bold text-ink/45">{questionLabel(question.question_text)}</p>
                     <p className="text-sm">{question.question_text}</p>
                   </div>
@@ -129,7 +174,7 @@ export default function OpenQuestions({
                     <button
                       type="button"
                       onClick={() => showMore(property.id)}
-                      className="rounded-full border-2 border-ink/25 px-3 py-1.5 text-xs font-bold text-ink/65 hover:border-ink hover:bg-cream-raised hover:text-ink"
+                      className="px-1 py-1.5 text-xs font-bold text-ink/65 underline decoration-2 underline-offset-4 hover:text-ink"
                     >
                       Show {Math.min(remaining, QUESTIONS_PAGE_SIZE)} more question{remaining === 1 ? '' : 's'}
                     </button>

@@ -1,5 +1,8 @@
 import IconBadge from '@/components/IconBadge';
 import RaeSays from '@/components/RaeSays';
+import { PROPERTY_COLOR } from '@/lib/chartColors';
+import { haversineMeters } from '@/lib/geo';
+import { propertyLabel } from '@/lib/propertyLabel';
 import {
   vibeBonusItems,
   vibeFitFromStoredResults,
@@ -7,16 +10,8 @@ import {
   vibeTradeoffItems,
 } from '@/lib/vibeFit';
 
-function dayToDayBadge(verdict) {
-  return {
-    Strong: 'Strong overall fit',
-    Good: 'Good overall fit',
-    Mixed: 'Mixed overall fit',
-    'Not enough info': 'Still learning',
-  }[verdict] ?? verdict;
-}
-
 function categoryKind(key = '') {
+  if (/neighborhood_energy/.test(key)) return 'energy';
   if (/park/.test(key)) return 'park';
   if (/restaurant|cuisine/.test(key)) return 'food';
   if (/grocery/.test(key)) return 'grocery';
@@ -28,6 +23,7 @@ function categoryKind(key = '') {
 
 function preferenceLabel(item) {
   const kind = categoryKind(item.category_key);
+  if (kind === 'energy') return 'Neighborhood energy';
   if (kind === 'park') return 'Parks';
   if (kind === 'food') return 'Eating out';
   if (kind === 'grocery') return 'Groceries';
@@ -38,6 +34,7 @@ function preferenceLabel(item) {
 function advantageHeadline(item, relative) {
   const prefix = relative ? 'Better for' : 'Easy access to';
   const kind = categoryKind(item?.category_key);
+  if (kind === 'energy') return relative ? 'A better match for your preferred neighborhood energy' : 'Matches your preferred neighborhood energy';
   if (kind === 'park') return `${prefix} parks`;
   if (kind === 'food') return relative ? 'Better for food nearby' : 'Easy for eating out';
   if (kind === 'grocery') return `${prefix} groceries nearby`;
@@ -88,6 +85,7 @@ function summaryClause(optionLabel, advantage) {
   if (!advantage?.item || !advantage.relative) return null;
   const slight = advantage.countDiff === 1 ? 'slightly ' : '';
   const kind = categoryKind(advantage.item.category_key);
+  if (kind === 'energy') return `${optionLabel} better matches the neighborhood energy you want`;
   if (kind === 'park') return `${optionLabel} has ${slight}better park access`;
   if (kind === 'food') return advantage.countDiff > 0
     ? `${optionLabel} gives you more food options nearby`
@@ -133,21 +131,13 @@ function basedOnItems(vibes, meaningfulKeys) {
 
 function LifestyleGlyph({ categoryKey, large = false }) {
   const kind = categoryKind(categoryKey);
-  const largeTone = {
-    park: 'bg-signal',
-    food: 'bg-coral',
-    grocery: 'bg-zest',
-    cafe: 'bg-iris',
-    fitness: 'bg-signal',
-    nightlife: 'bg-iris',
-    place: 'bg-zest',
-  }[kind];
   return (
     <span
-      className={`${large ? `w-14 h-14 rounded-2xl border-4 border-white shadow-[0_3px_8px_rgba(21,22,27,0.22)] ${largeTone}` : 'w-7 h-7 rounded-full bg-ink/5'} flex items-center justify-center shrink-0`}
+      className={`${large ? 'w-14 h-14 rounded-2xl border-4 border-white shadow-[0_3px_8px_rgba(21,22,27,0.22)]' : 'w-7 h-7 rounded-full'} flex items-center justify-center shrink-0 bg-cream`}
       aria-hidden="true"
     >
       <svg viewBox="0 0 24 24" className={large ? 'w-7 h-7' : 'w-4 h-4'} fill="none" stroke="currentColor" strokeWidth={large ? '2' : '1.8'} strokeLinecap="round" strokeLinejoin="round">
+        {kind === 'energy' && <><path d="M4 20V10l5-3v13M9 20V5l6 3v12M15 20v-7l5-2v9M2.5 20h19" /><path d="M6.5 13h.1M12 10h.1M18 15h.1" /></>}
         {kind === 'park' && <><path d="M12 3 7.5 9h2L6 14h12l-3.5-5h2L12 3Z" /><path d="M12 14v7" /></>}
         {kind === 'food' && <><path d="M7 3v7M4.5 3v4.5A2.5 2.5 0 0 0 7 10v11M9.5 3v4.5A2.5 2.5 0 0 1 7 10" /><path d="M16 3v18M16 3c4 2 4 8 0 10" /></>}
         {kind === 'grocery' && <><path d="M5 8h14l-1 12H6L5 8Z" /><path d="M9 8a3 3 0 0 1 6 0" /></>}
@@ -160,27 +150,128 @@ function LifestyleGlyph({ categoryKey, large = false }) {
   );
 }
 
-function EvidenceRow({ item }) {
-  return (
-    <div className="flex gap-2.5 py-2.5 border-b border-ink/10 last:border-b-0">
-      <LifestyleGlyph categoryKey={item.categoryKey} />
-      <div className="min-w-0">
-        <p className="text-xs font-bold text-ink">{item.label}</p>
-        <p className="text-xs text-ink/60 mt-0.5">{item.detail}</p>
-      </div>
-    </div>
-  );
+function categoryNoun(categoryKey) {
+  const kind = categoryKind(categoryKey);
+  if (kind === 'energy') return 'neighborhood energy';
+  if (kind === 'park') return 'parks';
+  if (kind === 'food') return 'food options';
+  if (kind === 'grocery') return 'grocery options';
+  if (kind === 'cafe') return 'cafes';
+  if (kind === 'fitness') return 'fitness options';
+  if (kind === 'nightlife') return 'nightlife options';
+  return 'places';
 }
 
-function SmallCallout({ item, type }) {
-  return (
-    <div className="flex gap-2.5 border-t border-ink/10 pt-3 mt-2">
-      <LifestyleGlyph categoryKey={item.categoryKey} />
-      <div className="min-w-0">
-        <p className="text-xs text-ink"><span className="font-bold">{type}:</span> {item.label}{type === 'Bonus' ? ' nearby' : ''}</p>
-        <p className="text-xs text-ink/55 mt-0.5">{item.detail}</p>
+function relativeConclusion(item, vibes, type) {
+  if (type === 'Bonus') return `${item.label} nearby`;
+  if (categoryKind(item.categoryKey) === 'energy') return item.fitLabel ?? item.detail;
+  const comparable = vibes
+    .map((vibe) => (vibe.evidence ?? []).find((candidate) => candidate.category_key === item.categoryKey))
+    .filter((candidate) => candidate?.score != null);
+  if (comparable.length < 2) return advantageHeadline({ category_key: item.categoryKey, label: item.label }, false);
+
+  const counts = comparable.map((candidate) => candidate.within_10_minutes ?? 0);
+  const current = item.within10 ?? 0;
+  const highest = Math.max(...counts);
+  const lowest = Math.min(...counts);
+  const noun = categoryNoun(item.categoryKey);
+  if (highest === lowest) return `Similar ${noun} nearby`;
+  if (current === highest) return `Most ${noun} nearby`;
+  if (current === lowest) return `Fewer ${noun} nearby`;
+  return `${noun[0].toUpperCase()}${noun.slice(1)} nearby`;
+}
+
+function rawPlace(row) {
+  if (row?.raw && typeof row.raw === 'object') return row.raw;
+  if (typeof row?.raw !== 'string') return {};
+  try {
+    return JSON.parse(row.raw);
+  } catch {
+    return {};
+  }
+}
+
+function googleMapsHref(place) {
+  const raw = rawPlace(place);
+  const name = place.place_name ?? raw.name ?? 'Place';
+  const location = raw.vicinity ? `${name}, ${raw.vicinity}` : name;
+  const params = new URLSearchParams({
+    api: '1',
+    query: location,
+    utm_source: 'rentwise',
+    utm_campaign: 'place_details_search',
+  });
+  const placeId = raw.place_id ?? raw.placeId;
+  if (placeId) params.set('query_place_id', placeId);
+  return `https://www.google.com/maps/search/?${params.toString()}`;
+}
+
+function nearbyPlaces(property, amenityRows, item) {
+  const rows = (amenityRows ?? [])
+    .filter((row) => row.category === item.categoryKey && row.place_name)
+    .map((row) => {
+      const storedMinutes = Number(row.travel_time);
+      const distance = haversineMeters(property.lat, property.lng, row.lat, row.lng);
+      const walkMinutes = Number.isFinite(storedMinutes) && storedMinutes > 0
+        ? Math.round(storedMinutes)
+        : distance == null ? null : Math.max(1, Math.round(distance / 80));
+      return { ...row, walkMinutes };
+    })
+    .sort((left, right) => (left.walkMinutes ?? Number.POSITIVE_INFINITY) - (right.walkMinutes ?? Number.POSITIVE_INFINITY));
+
+  const preferredRadius = (item.within10 ?? 0) > 0 ? 10 : 15;
+  const withinRadius = rows.filter((row) => row.walkMinutes == null || row.walkMinutes <= preferredRadius);
+  return withinRadius.length ? withinRadius : rows.slice(0, 1);
+}
+
+function EvidenceDisclosure({ item, type, property, amenityRows, vibes }) {
+  if (categoryKind(item.categoryKey) === 'energy') {
+    return (
+      <div className="flex items-start gap-2.5 rounded-xl bg-ink/[0.035] px-3 py-2.5">
+        <LifestyleGlyph categoryKey={item.categoryKey} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[11px] font-semibold text-ink/50">Neighborhood energy</span>
+          <span className="block text-sm font-extrabold leading-snug text-ink">{item.fitLabel ?? item.label}</span>
+          {item.summary && <span className="mt-1 block text-xs leading-relaxed text-ink/55">{item.summary}</span>}
+        </span>
       </div>
-    </div>
+    );
+  }
+  const places = nearbyPlaces(property, amenityRows, item);
+  const title = type === 'Bonus' ? `Bonus · ${item.label}` : item.label;
+  const conclusion = relativeConclusion(item, vibes, type);
+
+  return (
+    <details className="group rounded-xl bg-ink/[0.035] px-3 py-2.5">
+      <summary className="flex cursor-pointer list-none items-center gap-2.5 [&::-webkit-details-marker]:hidden">
+        <LifestyleGlyph categoryKey={item.categoryKey} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[11px] font-semibold text-ink/50">{title}</span>
+          <span className="block text-sm font-extrabold leading-snug text-ink">{conclusion}</span>
+        </span>
+        {places.length > 0 && (
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-ink text-lg font-bold leading-none transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+        )}
+      </summary>
+      {places.length > 0 && (
+        <ul className="ml-9 mt-2 space-y-1.5 pb-0.5">
+          {places.map((place) => (
+            <li key={place.id ?? `${place.place_name}:${place.lat}:${place.lng}`} className="flex items-baseline justify-between gap-3 text-xs">
+              <a
+                href={googleMapsHref(place)}
+                target="_blank"
+                rel="noreferrer"
+                className="font-bold text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink"
+                aria-label={`Open ${place.place_name} in Google Maps`}
+              >
+                {place.place_name} <span aria-hidden="true">↗</span>
+              </a>
+              {place.walkMinutes != null && <span className="shrink-0 text-ink/50">~{place.walkMinutes} min walk</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </details>
   );
 }
 
@@ -188,7 +279,7 @@ export default function VibeFit({ properties, profile, amenitiesByPropertyId, sc
   const vibes = properties.map((property, index) => {
     const label = property.label ?? String.fromCharCode(65 + index);
     const storedScore = scoresByPropertyId?.[property.id] ?? {};
-    const storedVibe = storedScore.vibe_fit?.version >= 2 ? storedScore.vibe_fit : null;
+    const storedVibe = storedScore.vibe_fit?.version >= 3 ? storedScore.vibe_fit : null;
     return storedVibe ?? vibeFitFromStoredResults({
       property,
       propertyLabel: label,
@@ -216,9 +307,8 @@ export default function VibeFit({ properties, profile, amenitiesByPropertyId, sc
       <div className={`grid grid-cols-1 ${properties.length >= 3 ? 'lg:grid-cols-3' : properties.length === 2 ? 'md:grid-cols-2' : ''} items-start gap-4`}>
         {properties.map((property, index) => {
           const label = property.label ?? String.fromCharCode(65 + index);
-          const optionLabel = String(label).startsWith('Option ') ? label : `Option ${label}`;
+          const optionLetter = String(label).replace(/^Option\s+/i, '') || String.fromCharCode(65 + index);
           const vibe = vibes[index];
-          const advantage = advantages[index];
           const matches = vibeMatchItems(vibe, 3, meaningfulKeys);
           const bonuses = vibeBonusItems(vibe, 1, meaningfulKeys);
           const tradeoffs = vibeTradeoffItems(vibe, 1, meaningfulKeys);
@@ -226,27 +316,30 @@ export default function VibeFit({ properties, profile, amenitiesByPropertyId, sc
 
           return (
             <article key={property.id} className="w-full rounded-2xl border-2 border-ink bg-cream-raised p-4">
-              <div className="flex items-start gap-3 mb-2">
-                <LifestyleGlyph categoryKey={advantage?.item?.category_key} large />
-                <div className="min-w-0 pt-0.5">
-                  <p className="text-xs uppercase tracking-wide font-bold text-ink/45">{optionLabel}</p>
-                  <h3 className="font-display font-extrabold text-xl leading-tight mt-0.5">{advantageHeadline(advantage?.item, advantage?.relative)}</h3>
-                  <span className="inline-flex rounded-full bg-ink/5 px-2.5 py-1 text-[11px] font-semibold text-ink/55 mt-2">
-                    {dayToDayBadge(vibe.verdict)}
-                  </span>
-                </div>
+              <div className="mb-3 flex items-center gap-2.5">
+                <span
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-ink text-xs font-bold text-white"
+                  style={{ backgroundColor: PROPERTY_COLOR[index % PROPERTY_COLOR.length] }}
+                  aria-label={`Option ${optionLetter}`}
+                >
+                  {optionLetter}
+                </span>
+                <h3 className="min-w-0 font-display text-base font-extrabold leading-tight text-ink">
+                  {propertyLabel(property, `Option ${optionLetter}`)}
+                </h3>
               </div>
 
-              {matches.length > 0 && <div>{matches.map((match) => <EvidenceRow key={match.id} item={match} />)}</div>}
-              {bonuses.map((bonus) => <SmallCallout key={bonus.id} item={bonus} type="Bonus" />)}
-              {tradeoffs.map((tradeoff) => <SmallCallout key={tradeoff.id} item={tradeoff} type="Trade-off" />)}
+              <div className="space-y-2">
+                {matches.map((match) => <EvidenceDisclosure key={match.id} item={match} type="Match" property={property} amenityRows={amenitiesByPropertyId?.[property.id]} vibes={vibes} />)}
+                {bonuses.map((bonus) => <EvidenceDisclosure key={bonus.id} item={bonus} type="Bonus" property={property} amenityRows={amenitiesByPropertyId?.[property.id]} vibes={vibes} />)}
+                {tradeoffs.map((tradeoff) => <EvidenceDisclosure key={tradeoff.id} item={tradeoff} type="Trade-off" property={property} amenityRows={amenitiesByPropertyId?.[property.id]} vibes={vibes} />)}
+              </div>
               {!hasEvidence && <p className="text-sm leading-relaxed text-ink/60 mt-3">Not enough verified nearby-place data yet.</p>}
             </article>
           );
         })}
       </div>
 
-      <p className="text-xs text-ink/55 mt-4">Day-to-day fit doesn&rsquo;t affect your main score. Distances are approximate.</p>
     </section>
   );
 }

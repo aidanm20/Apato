@@ -86,6 +86,7 @@ export default function SampleComparisonPage() {
                 costSummary={sampleComparison.costSummaryByPropertyId[property.id]}
                 score={sampleComparison.scoresByPropertyId[property.id]}
                 isBestFit={property.id === winner?.id}
+                rank={insights.ranking.find((item) => item.propertyId === property.id)?.rank}
                 readOnly
               />
             ))}

@@ -255,7 +255,7 @@ describe('wizard profile persistence', () => {
     expect(answersFromProfile(legacyProfile).home_priorities.ratings).toEqual({
       Dishwasher: 'must_have',
       'Outdoor space': 'nice_to_have',
-      'Busy or noisy street': 'prefer_avoid',
+      'Loud inside the apartment': 'prefer_avoid',
       'Walk-up': 'must_avoid',
     });
   });

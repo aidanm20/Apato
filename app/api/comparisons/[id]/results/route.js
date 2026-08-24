@@ -1,6 +1,8 @@
 import { supabase } from '@/lib/supabase';
 import { authorizeComparison } from '@/lib/authorizeComparison';
 import { costLineItemsWithFallback, summarizeCosts } from '@/lib/costEngine';
+import { buildResultsInsights } from '@/lib/resultsInsights';
+import { SCORING_VERSION } from '@/lib/priorityFit';
 
 export async function GET(request, { params }) {
   const { id: comparisonId } = await params;
@@ -53,7 +55,20 @@ export async function GET(request, { params }) {
   );
   const amenitiesByPropertyId = groupBy(amenitiesRes.data, 'property_id');
   const scoresByPropertyId = Object.fromEntries(
-    (scoresRes.data ?? []).map((s) => [s.property_id, s])
+    (scoresRes.data ?? []).map((score) => {
+      const metadata = score.dimension_scores?.__scoring ?? {};
+      const dimensionScores = { ...(score.dimension_scores ?? {}) };
+      delete dimensionScores.__scoring;
+      return [score.property_id, {
+        ...score,
+        dimension_scores: dimensionScores,
+        base_score: score.base_score ?? metadata.base_score ?? score.overall_score,
+        requirement_status: score.requirement_status ?? metadata.requirement_status ?? 'clear',
+        score_modifiers: score.score_modifiers ?? metadata.score_modifiers ?? [],
+        scoring_version: score.scoring_version ?? metadata.scoring_version ?? 1,
+        vibe_fit: score.vibe_fit ?? metadata.vibe_fit ?? null,
+      }];
+    })
   );
   const questionsByPropertyId = groupBy(questionsRes.data, 'property_id');
   const decisionStatusByPropertyId = Object.fromEntries(
@@ -64,6 +79,18 @@ export async function GET(request, { params }) {
   for (const id of propertyIds) {
     costSummaryByPropertyId[id] = summarizeCosts(costLineItemsByPropertyId[id] ?? [], profile);
   }
+
+  const insights = buildResultsInsights({
+    properties: properties ?? [],
+    profile: profile ?? {},
+    scoresByPropertyId,
+    costLineItemsByPropertyId,
+    costSummaryByPropertyId,
+    commuteByPropertyId,
+  });
+  const needsScoringUpgrade = propertyIds.length > 0 && propertyIds.some((id) => (
+    Number(scoresByPropertyId[id]?.scoring_version ?? 1) < SCORING_VERSION
+  ));
 
   return Response.json({
     comparison: {
@@ -79,5 +106,7 @@ export async function GET(request, { params }) {
     scoresByPropertyId,
     questionsByPropertyId,
     decisionStatusByPropertyId,
+    insights,
+    needsScoringUpgrade,
   });
 }

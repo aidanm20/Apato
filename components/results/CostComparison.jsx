@@ -39,6 +39,15 @@ function monthlyAmount(items, matcher, shareRatio = 1) {
   return min === max ? money(min) : `${money(min)}–${money(max)}`;
 }
 
+function utilityAmount(items, shareRatio = 1) {
+  const matched = items.filter((item) => item.category === 'monthly' && isUtility(item));
+  if (!matched.length || matched.some(isUnknown)) return 'Not confirmed';
+  const min = matched.reduce((sum, item) => sum + Number(item.amount_min ?? 0) * (isSharedHousingCost(item) ? shareRatio : 1), 0);
+  const max = matched.reduce((sum, item) => sum + Number(item.amount_max ?? item.amount_min ?? 0) * (isSharedHousingCost(item) ? shareRatio : 1), 0);
+  if (min === 0 && max === 0) return matched.every((item) => item.source === 'included') ? 'Included' : '$0 confirmed';
+  return monthlyAmount(items, isUtility, shareRatio);
+}
+
 function CostLine({ label, value, warning = false }) {
   return (
     <div className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
@@ -115,13 +124,13 @@ export default function CostComparison({
               <dl className="border-t border-ink/15 pt-2">
                 <CostLine label={summary?.hasCostShare ? 'Your rent share' : 'Rent'} value={monthlyAmount(items, isRent, shareRatio)} />
                 <CostLine label="Insurance" value={monthlyAmount(items, isInsurance, shareRatio)} />
-                <CostLine label={summary?.hasCostShare ? 'Your utilities share' : 'Utilities'} value={monthlyAmount(items, isUtility, shareRatio)} warning={utilitiesUnknown} />
+                <CostLine label={summary?.hasCostShare ? 'Your utilities share' : 'Utilities'} value={utilityAmount(items, shareRatio)} warning={utilitiesUnknown} />
                 <CostLine label="Required extras" value={monthlyAmount(items, requiredMatcher, shareRatio)} />
               </dl>
-              {utilitiesUnknown && <p className="mt-2 text-xs font-semibold text-coral">Utilities unknown — not included yet.</p>}
+              {utilitiesUnknown && <p className="mt-2 text-xs text-ink/55">Utilities aren&rsquo;t included in this estimate.</p>}
               {!readOnly && (
                 <button type="button" onClick={() => setEditingId(editingId === property.id ? null : property.id)} className="mt-3 text-xs font-bold underline decoration-2 underline-offset-4">
-                  {editingId === property.id ? 'Close utility editor' : 'Add utility info'}
+                  {editingId === property.id ? 'Close utility editor' : 'Add utility details'}
                 </button>
               )}
               {!readOnly && editingId === property.id && (
@@ -131,7 +140,6 @@ export default function CostComparison({
           );
         })}
       </div>
-      {cost?.hasUnknowns && <p className="mt-4 text-xs text-ink/50">Unknown utilities or fees could still change this comparison.</p>}
     </section>
   );
 }

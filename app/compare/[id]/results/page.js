@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import PropertyCard from '@/components/results/PropertyCard';
@@ -16,24 +16,8 @@ import RLButton from '@/components/RLButton';
 import Blob from '@/components/Blob';
 import { HandDrawnUnderline } from '@/components/VisualPrimitives';
 import { furthestStepIndex } from '@/lib/steps';
-import { buildResultsInsights, resultsVersion } from '@/lib/resultsInsights';
+import { resultsVersion } from '@/lib/resultsInsights';
 import { propertyLabel } from '@/lib/propertyLabel';
-
-function withoutUnreliableTransit(scoresByPropertyId, profile, commuteByPropertyId) {
-  if (profile?.commute_mode !== 'transit') return scoresByPropertyId ?? {};
-  return Object.fromEntries(Object.entries(scoresByPropertyId ?? {}).map(([propertyId, score]) => {
-    const commute = commuteByPropertyId?.[propertyId];
-    if (commute?.mode === 'transit_google' || commute?.provider === 'google_routes') return [propertyId, score];
-    const dimensions = { ...(score.dimension_scores ?? score.dims ?? {}) };
-    delete dimensions.commute;
-    const scoringDimensions = Object.values(dimensions).filter((dimension) => dimension.contributes_to_overall !== false);
-    const totalWeight = scoringDimensions.reduce((sum, dimension) => sum + Number(dimension.weight ?? 0), 0);
-    const overall = totalWeight
-      ? scoringDimensions.reduce((sum, dimension) => sum + Number(dimension.score ?? 0) * Number(dimension.weight ?? 0), 0) / totalWeight
-      : score.overall_score;
-    return [propertyId, { ...score, overall_score: Math.round(overall), dimension_scores: dimensions }];
-  }));
-}
 
 function normalizePreviewScores(scores, baseScores) {
   return Object.fromEntries(Object.entries(scores ?? {}).map(([propertyId, score]) => [propertyId, {
@@ -52,25 +36,54 @@ function reliableCommutes(profile, commuteByPropertyId) {
   )));
 }
 
-function rowSummary(row, propertyId) {
+function rowSummary(row, propertyId, tradeoff = false) {
   if (!row) return null;
-  if (row.id === 'monthly') return row.winnerIds.includes(propertyId) ? 'Lower monthly cost' : 'Higher monthly cost';
-  if (row.id === 'commute') return row.winnerIds.includes(propertyId)
-    ? `${row.valuesByPropertyId[propertyId]} commute`
-    : 'Longer commute';
-  if (row.id === 'movein') return row.winnerIds.includes(propertyId) ? 'Lower move-in cost' : 'Higher move-in cost';
-  if (row.id === 'space') return row.winnerIds.includes(propertyId) ? 'More space' : 'Less space';
-  if (row.id === 'day_to_day') return row.winnerIds.includes(propertyId) ? 'Better day-to-day fit' : 'Day-to-day fit';
-  return row.label;
+  if (tradeoff) {
+    if (row.id === 'monthly_affordability') return 'The trade-off is a higher monthly cost.';
+    if (row.id === 'commute') return 'The trade-off is a longer commute.';
+    if (row.id === 'movein_affordability') return 'The trade-off is a higher move-in cost.';
+    if (row.id === 'space') return 'The trade-off is less space.';
+    if (row.id === 'day_to_day') return 'The trade-off is a weaker lifestyle fit.';
+    return `The trade-off is a weaker fit for ${row.label.toLowerCase()}.`;
+  }
+  if (row.id === 'monthly_affordability') return 'This option wins on lower monthly costs.';
+  if (row.id === 'commute') return 'This option wins on a shorter commute.';
+  if (row.id === 'movein_affordability') return 'This option wins on lower move-in costs.';
+  if (row.id === 'space') return 'This option gives you more space.';
+  if (row.id === 'day_to_day') return 'This option fits your lifestyle better.';
+  return `This option is stronger on ${row.label.toLowerCase()}.`;
 }
 
-function cardSummary(insights, propertyId) {
+function cardSummary(insights, propertyId, properties, costSummaries, commutes) {
   const decisive = insights?.matchups?.filter((row) => row.status === 'winner' && row.winnerIds.length === 1) ?? [];
-  const strength = decisive.find((row) => row.winnerIds[0] === propertyId);
-  const tradeoff = decisive.find((row) => row.winnerIds[0] !== propertyId);
+  const strength = decisive
+    .filter((row) => row.winnerIds[0] === propertyId)
+    .sort((left, right) => Math.abs(right.impactsByPropertyId?.[propertyId] ?? 0) - Math.abs(left.impactsByPropertyId?.[propertyId] ?? 0))[0];
+  const relativeTradeoff = decisive
+    .filter((row) => row.winnerIds[0] !== propertyId)
+    .sort((left, right) => (left.impactsByPropertyId?.[propertyId] ?? 0) - (right.impactsByPropertyId?.[propertyId] ?? 0))[0];
+  const uncertainty = insights?.keyUncertainties?.find((item) => item.propertyId === propertyId);
+  let tradeoff = relativeTradeoff ? rowSummary(relativeTradeoff, propertyId, true) : null;
+  if (!tradeoff) {
+    const currentMonthly = Number(costSummaries?.[propertyId]?.monthlyMin);
+    const monthlyValues = properties.map((property) => Number(costSummaries?.[property.id]?.monthlyMin)).filter(Number.isFinite);
+    const cheapest = monthlyValues.length ? Math.min(...monthlyValues) : null;
+    if (Number.isFinite(currentMonthly) && cheapest != null && currentMonthly - cheapest > 25) {
+      tradeoff = currentMonthly - cheapest <= 100
+        ? 'The trade-off is a slightly higher monthly cost.'
+        : 'The trade-off is a higher monthly cost.';
+    }
+  }
+  if (!tradeoff) {
+    const duration = Number(commutes?.[propertyId]?.duration_minutes ?? commutes?.[propertyId]?.durationMinutes);
+    const durations = properties.map((property) => Number(commutes?.[property.id]?.duration_minutes ?? commutes?.[property.id]?.durationMinutes)).filter(Number.isFinite);
+    const shortest = durations.length ? Math.min(...durations) : null;
+    if (Number.isFinite(duration) && shortest != null && duration - shortest > 3) tradeoff = 'The trade-off is a longer commute.';
+  }
   return {
     strength: strength ? rowSummary(strength, propertyId) : null,
-    tradeoff: tradeoff ? rowSummary(tradeoff, propertyId) : null,
+    tradeoff,
+    unknown: uncertainty?.label ?? null,
   };
 }
 
@@ -113,6 +126,9 @@ export default function ResultsPage() {
   const [applying, setApplying] = useState(false);
   const [editingUtilities, setEditingUtilities] = useState(null);
   const [playReveal, setPlayReveal] = useState(false);
+  const [upgradeRetry, setUpgradeRetry] = useState(0);
+  const [upgradingScores, setUpgradingScores] = useState(false);
+  const upgradeStartedRef = useRef(false);
 
   const load = useCallback(async () => {
     const json = await fetchResults(id);
@@ -142,25 +158,31 @@ export default function ResultsPage() {
     return () => { active = false; };
   }, [id]);
 
-  const baseScores = useMemo(() => withoutUnreliableTransit(
-    data?.scoresByPropertyId,
-    data?.profile,
-    data?.commuteByPropertyId,
-  ), [data]);
+  const baseScores = useMemo(() => data?.scoresByPropertyId ?? {}, [data?.scoresByPropertyId]);
   const activeScores = useMemo(() => preview
-    ? withoutUnreliableTransit(normalizePreviewScores(preview.scores, baseScores), data?.profile, preview.commuteByPropertyId)
-    : baseScores, [preview, baseScores, data]);
+    ? normalizePreviewScores(preview.scores, baseScores)
+    : baseScores, [preview, baseScores]);
   const activeCosts = useMemo(() => preview?.costLineItemsByPropertyId ?? data?.costLineItemsByPropertyId ?? {}, [preview, data]);
   const activeCostSummary = useMemo(() => preview?.costSummaryByPropertyId ?? data?.costSummaryByPropertyId ?? {}, [preview, data]);
   const activeCommute = reliableCommutes(data?.profile, preview?.commuteByPropertyId ?? data?.commuteByPropertyId);
-  const insights = useMemo(() => buildResultsInsights({
-    properties: data?.properties ?? [],
-    profile: data?.profile ?? {},
-    scoresByPropertyId: activeScores,
-    costLineItemsByPropertyId: activeCosts,
-    costSummaryByPropertyId: activeCostSummary,
-    commuteByPropertyId: activeCommute,
-  }), [data?.properties, data?.profile, activeScores, activeCosts, activeCostSummary, activeCommute]);
+  const insights = preview?.insights ?? data?.insights;
+
+  useEffect(() => {
+    if (!data?.needsScoringUpgrade || upgradeStartedRef.current) return;
+    upgradeStartedRef.current = true;
+    queueMicrotask(() => {
+      setUpgradingScores(true);
+      setActionError('');
+      fetch(`/api/comparisons/${id}/generate`, { method: 'POST' })
+        .then(async (response) => {
+          const json = await response.json();
+          if (!response.ok) throw new Error(json.error || 'Could not update this comparison to the new scoring model.');
+          return load();
+        })
+        .catch((error) => setActionError(`Scoring update failed: ${error.message}`))
+        .finally(() => setUpgradingScores(false));
+    });
+  }, [data?.needsScoringUpgrade, id, load, upgradeRetry]);
 
   const hasScores = Object.keys(baseScores).length > 0;
   const version = hasScores ? `${id}:${resultsVersion(baseScores)}` : null;
@@ -294,14 +316,12 @@ export default function ResultsPage() {
 
   const isSingle = data.properties.length === 1;
   const cardGridCols = isSingle ? 'max-w-md mx-auto' : data.properties.length >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2';
-  // Card order is always alphabetical by display name — independent of fit —
-  // so the grid doesn't reshuffle as scores change. Rank/best-fit badges below
-  // still come from insights.ranking, the actual score-based order.
-  const rankByPropertyId = Object.fromEntries(insights.ranking.map((entry) => [entry.propertyId, entry.rank]));
+  const suppressCrowns = Boolean(data.needsScoringUpgrade || upgradingScores);
+  const rankByPropertyId = Object.fromEntries((insights?.ranking ?? []).map((item) => [item.propertyId, item.rank]));
   const alphabeticalProperties = [...data.properties].sort((left, right) => (
     propertyLabel(left, '').localeCompare(propertyLabel(right, ''), undefined, { sensitivity: 'base' })
   ));
-  const take = preview ? insights.deterministicTake : data.comparison.results_take ?? insights.deterministicTake;
+  const take = insights?.isTopTie ? insights.deterministicTake : preview ? insights?.deterministicTake : data.comparison.results_take ?? insights?.deterministicTake;
 
   return (
     <main className="relative min-h-screen overflow-hidden">
@@ -328,6 +348,13 @@ export default function ResultsPage() {
 
         <RaeTake take={take} animate={playReveal} />
 
+        {suppressCrowns && (
+          <div className="rounded-2xl border-2 border-ink bg-zest/30 px-4 py-3 text-sm font-semibold">
+            {upgradingScores ? 'Updating this comparison to the unified scoring model…' : 'This result needs a scoring update. Crowns are paused until the update succeeds.'}
+            {!upgradingScores && <button type="button" onClick={() => { upgradeStartedRef.current = false; setUpgradeRetry((value) => value + 1); }} className="ml-2 font-bold underline">Retry</button>}
+          </div>
+        )}
+
         {previewPreference && (
           <div className="sticky top-3 z-30 flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-ink bg-white px-4 py-3 shadow-[var(--shadow-sticker-sm)]">
             <p className="text-sm font-bold">Previewing: {previewPreference === 'commute' ? 'shorter commute' : 'lower monthly cost'} matters more</p>
@@ -343,11 +370,11 @@ export default function ResultsPage() {
           <div className={`grid grid-cols-1 ${cardGridCols} gap-4`}>
             {alphabeticalProperties.map((property, displayIndex) => {
               const originalIndex = data.properties.findIndex((item) => item.id === property.id);
-              const summary = cardSummary(insights, property.id);
               const rank = rankByPropertyId[property.id] ?? null;
+              const summary = cardSummary(insights, property.id, data.properties, activeCostSummary, activeCommute);
               return (
-                <div key={property.id} className={`${playReveal ? 'results-card-reveal' : ''} transition-all duration-200`} style={playReveal ? { animationDelay: `${300 + displayIndex * 140}ms` } : undefined}>
-                  <PropertyCard property={property} index={originalIndex} costLineItems={activeCosts[property.id]} costSummary={activeCostSummary[property.id]} score={activeScores[property.id]} commute={activeCommute[property.id]} isBestFit={!isSingle && rank === 1} rank={rank} summaryStrength={summary.strength} summaryTradeoff={summary.tradeoff} onSeeWhy={() => document.getElementById('priority-fit')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
+                <div key={property.id} className={`${playReveal ? 'results-card-reveal' : ''} h-full transition-all duration-200`} style={playReveal ? { animationDelay: `${300 + displayIndex * 140}ms` } : undefined}>
+                  <PropertyCard property={property} index={originalIndex} costLineItems={activeCosts[property.id]} costSummary={activeCostSummary[property.id]} score={activeScores[property.id]} commute={activeCommute[property.id]} isBestFit={!isSingle && !insights?.isTopTie && !suppressCrowns && rank === 1} rank={suppressCrowns ? null : rank} isTopTie={Boolean(insights?.isTopTie && insights.tieGroup?.includes(property.id))} animateScore={playReveal} revealKey={version} scoreDelay={520 + originalIndex * 140} summaryStrength={summary.strength} summaryTradeoff={summary.tradeoff} summaryUnknown={summary.unknown} onSeeWhy={() => document.getElementById('priority-fit')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
                 </div>
               );
             })}
