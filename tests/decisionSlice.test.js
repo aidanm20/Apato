@@ -32,16 +32,16 @@ function fixture() {
     {
       id: 'A', label: 'A', rent: 2750, user_confirmed: true,
       utilities_included: allUtilitiesIncluded,
-      fact_states: { commute: confirmed(34), laundry: confirmed('shared'), elevator: confirmed(true) },
+      fact_states: { commute: confirmed(34), laundry: confirmed('shared'), air_conditioning: confirmed(true) },
     },
     {
       id: 'B', label: 'B', rent: 3000, user_confirmed: true,
       utilities_included: allUtilitiesIncluded,
-      fact_states: { commute: confirmed(18), laundry: confirmed('in_unit'), elevator: confirmed(true) },
+      fact_states: { commute: confirmed(18), laundry: confirmed('in_unit'), air_conditioning: confirmed(true) },
     },
   ];
   const comparison = { mode: 'comparison', status: 'conversation', decision_state: {} };
-  const profile = { monthly_budget: 3200, must_haves: ['Elevator'], avoid_conditions: [] };
+  const profile = { monthly_budget: 3200, must_haves: ['AC'], avoid_conditions: [] };
   const state = createDecisionState({ comparison, properties });
   return { properties, profile, state };
 }
@@ -59,7 +59,7 @@ describe('comparison decision vertical slice', () => {
     expect(analysis.unknowns.verification).toEqual([]);
     expect(questions).toHaveLength(1);
     expect(question.message).toBe('B is $250 more, but saves about 16 minutes each way. Which matters more?');
-    expect(question.message).not.toMatch(/budget|elevator|parking|household/i);
+    expect(question.message).not.toMatch(/budget|\bac\b|parking|household/i);
     expect(chooseDecisionAction(analysis)).toBe('ask_question');
   });
 
@@ -164,12 +164,12 @@ describe('comparison decision vertical slice', () => {
 
   it('flags an unknown firm fact for verification without turning it into a question', () => {
     const input = fixture();
-    input.properties[1].fact_states.elevator = { status: 'unknown', value: null };
+    input.properties[1].fact_states.air_conditioning = { status: 'unknown', value: null };
     const analysis = analyzeComparison(input);
 
     expect(analysis.confirmed_conflicts).toEqual([]);
     expect(analysis.unknowns.verification).toEqual([
-      expect.objectContaining({ property_id: 'B', field: 'elevator', classification: 'verification_unknown' }),
+      expect.objectContaining({ property_id: 'B', field: 'air_conditioning', classification: 'verification_unknown' }),
     ]);
     expect(analysis.interventions.some((item) => item.type === 'ask_user' && item.unknown_items.length)).toBe(false);
     expect(renderObservations(analysis)).toEqual([]);
@@ -182,10 +182,10 @@ describe('comparison decision vertical slice', () => {
     input.properties[0].fact_states.commute = confirmed(20);
     input.properties[1].fact_states.commute = confirmed(20);
     input.properties[0].fact_states.laundry = { status: 'unknown', value: null };
-    input.properties[1].fact_states.elevator = { status: 'unknown', value: null };
+    input.properties[1].fact_states.air_conditioning = { status: 'unknown', value: null };
     input.profile.structured_requirements = [
       { id: 'laundry', field: 'laundry', kind: 'requirement', strength: 'firm', desired_value: 'in_unit', label: 'In-unit laundry' },
-      { id: 'elevator', field: 'elevator', kind: 'requirement', strength: 'firm', desired_value: true, label: 'Elevator' },
+      { id: 'air_conditioning', field: 'air_conditioning', kind: 'requirement', strength: 'firm', desired_value: true, label: 'AC' },
     ];
     const analysis = analyzeComparison(input);
     const verificationInterventions = analysis.interventions.filter((item) => item.type === 'flag_for_verification');
@@ -199,25 +199,25 @@ describe('comparison decision vertical slice', () => {
 
   it('marks one conflicting property as a poor fit without asking to loosen the rule', () => {
     const input = fixture();
-    input.properties[0].fact_states.elevator = confirmed(false);
+    input.properties[0].fact_states.air_conditioning = confirmed(false);
     const analysis = analyzeComparison(input);
 
     expect(analysis.property_outcomes.find((item) => item.property_id === 'A')?.viability).toBe('conflicting_fit');
     expect(analysis.interventions.some((item) => item.type === 'ask_user')).toBe(false);
-    expect(renderObservations(analysis)).toContain('A is a walk-up, which clashes with one of your hard nos.');
+    expect(renderObservations(analysis)).toContain('A doesn’t have AC, which clashes with one of your hard nos.');
   });
 
   it('opens with Rae\'s analysis and one decision question instead of asking the renter to start', () => {
     const messages = renderFirstTurnMessages({
       propertyCount: 3,
-      observations: ['A conflicts with your elevator requirement.'],
+      observations: ['A conflicts with your AC requirement.'],
       questionMessage: 'C costs $180 more but saves 14 minutes each way. Which matters more?',
       nextAction: 'ask_question',
     });
 
     expect(messages).toEqual([
       'Hi, I’m Rae. Let me take a look at your listings and priorities.',
-      'I have one quick question before we compare them. A conflicts with your elevator requirement. C costs $180 more but saves 14 minutes each way. Which matters more?',
+      'I have one quick question before we compare them. A conflicts with your AC requirement. C costs $180 more but saves 14 minutes each way. Which matters more?',
     ]);
     expect(messages.join(' ')).not.toMatch(/anything else|tell me what matters/i);
   });
@@ -273,7 +273,7 @@ describe('comparison decision vertical slice', () => {
     input.properties.forEach((property) => {
       property.rent = 2800;
       property.fact_states.commute = confirmed(20);
-      property.fact_states.elevator = confirmed(false);
+      property.fact_states.air_conditioning = confirmed(false);
     });
     const first = analyzeComparison(input);
     const question = adaptiveResultForAction('ask_question', first);
@@ -282,7 +282,7 @@ describe('comparison decision vertical slice', () => {
     const state = applyQuestionOption(recordQuestionAsked(input.state, question), question, flexible);
     const rerun = analyzeComparison({ ...input, profile, state });
 
-    expect(question.message).toBe('Both are walk-ups, which hits one of your hard nos; keep that rule, or compare them anyway?');
+    expect(question.message).toBe('Both don’t have AC, which hits one of your hard nos; keep that rule, or compare them anyway?');
     expect(profile.structured_requirements[0].strength).toBe('preference');
     expect(rerun.confirmed_conflicts).toEqual([]);
     expect(rerun.interventions.some((item) => item.type === 'ask_user')).toBe(false);

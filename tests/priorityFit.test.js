@@ -39,9 +39,9 @@ describe('priorityFit characterization', () => {
       ],
     }, contextFor(properties));
 
-    expect(scores.A.dims.monthly_affordability.weight).toBe(5);
-    expect(scores.A.dims.commute).toEqual({ score: 32, weight: 2 });
-    expect(scores.B.dims.commute).toEqual({ score: 64, weight: 2 });
+    expect(scores.A.dims.monthly_affordability.weight).toBe(8);
+    expect(scores.A.dims.commute).toEqual({ score: 32, weight: 3.2 });
+    expect(scores.B.dims.commute).toEqual({ score: 64, weight: 3.2 });
     expect(scores.B.overall_score).toBeGreaterThan(scores.A.overall_score);
   });
 
@@ -70,8 +70,8 @@ describe('priorityFit characterization', () => {
     };
     const scores = computePriorityFit(properties, profile, contextFor(properties));
 
-    expect(scores.A.dims.monthly_affordability.weight).toBe(2.5);
-    expect(scores.A.dims.commute.weight).toBe(3.5);
+    expect(scores.A.dims.monthly_affordability.weight).toBeCloseTo(4);
+    expect(scores.A.dims.commute.weight).toBeCloseTo(5.6);
     expect(profile.priorities).toEqual([
       { dimension: 'monthly_affordability', weight: 3 },
       { dimension: 'commute', weight: 3 },

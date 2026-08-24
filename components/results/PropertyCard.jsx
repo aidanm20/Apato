@@ -28,7 +28,7 @@ function strengthLabel(value, commute) {
   if (/pet/i.test(clean)) return 'Better pet fit';
   if (/parking/i.test(clean)) return 'Better parking fit';
   if (/laundry/i.test(clean)) return 'Better laundry setup';
-  if (/elevator/i.test(clean)) return 'Elevator fit';
+  if (/\bac\b|air conditioning/i.test(clean)) return 'AC fit';
   return clean || null;
 }
 
@@ -41,7 +41,7 @@ function tradeoffLabel(value) {
   if (/pet/i.test(clean)) return 'Pet fit';
   if (/parking/i.test(clean)) return 'Parking fit';
   if (/laundry/i.test(clean)) return 'Laundry setup';
-  if (/elevator/i.test(clean)) return 'Elevator access';
+  if (/\bac\b|air conditioning/i.test(clean)) return 'AC';
   return clean || null;
 }
 
@@ -66,12 +66,28 @@ export default function PropertyCard({
   const strength = summaryStrength ?? strengthLabel(score?.strongest_advantage, commute);
   const tradeoff = summaryTradeoff ?? tradeoffLabel(score?.largest_tradeoff);
   const statusLabel = isBestFit ? 'Best fit' : rank === 2 ? 'Strong alternative' : 'Alternative';
+  const title = propertyLabel(property, shortAddress(property.address));
+  const photoUrl = (property.image_urls ?? [])[0] ?? null;
 
   return (
-    <article className={`relative border-2 border-ink rounded-2xl bg-cream-raised p-5 flex flex-col ${isBestFit ? 'shadow-[var(--shadow-sticker)]' : ''}`}>
+    <article className={`relative border-2 border-ink rounded-2xl bg-cream-raised p-5 flex flex-col h-full ${isBestFit ? 'shadow-[var(--shadow-sticker)]' : ''}`}>
       <span className={`absolute -top-3 left-4 text-[11px] font-bold uppercase tracking-wide border-2 border-ink rounded-full px-2.5 py-0.5 ${isBestFit ? 'bg-zest' : 'bg-cream'}`}>
         {statusLabel}
       </span>
+
+      <div className="mb-4 h-32 rounded-xl border-2 border-ink overflow-hidden bg-cream shrink-0">
+        {photoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={photoUrl} alt="" className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-ink/30" aria-hidden="true">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <path d="M3 10.5 12 3l9 7.5" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
+        )}
+      </div>
 
       <div className="flex items-start justify-between gap-4 mb-4">
         <div className="flex items-start gap-2 min-w-0">
@@ -82,8 +98,8 @@ export default function PropertyCard({
           >
             {optionLetter}
           </span>
-          <h2 className="font-display font-extrabold text-lg leading-tight text-ink">
-            {propertyLabel(property, shortAddress(property.address))}
+          <h2 className="font-display font-extrabold text-lg leading-tight text-ink truncate min-w-0" title={title}>
+            {title}
           </h2>
         </div>
         {score && (

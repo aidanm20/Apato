@@ -11,14 +11,14 @@ function fieldName(field) {
   return {
     monthly_rent: 'Monthly cost',
     commute: 'Commute',
-    elevator: 'Elevator',
+    air_conditioning: 'AC',
     laundry: 'Laundry',
   }[field] ?? field;
 }
 
 function requirementValue(requirement) {
   if (requirement.kind === 'dealbreaker') return 'Hard no';
-  if (requirement.field === 'elevator') return requirement.strength === 'firm' ? 'Must-have' : 'Preferred';
+  if (requirement.field === 'air_conditioning') return requirement.strength === 'firm' ? 'Must-have' : 'Preferred';
   if (requirement.field === 'laundry' && requirement.desired_value === 'in_unit') {
     return requirement.strength === 'firm' ? 'In-unit · Must-have' : 'In-unit preferred';
   }

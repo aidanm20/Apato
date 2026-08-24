@@ -3,6 +3,9 @@ import {
   extractListingSemantics,
   reconcileListingExtraction,
   stripUnsupportedOptionalListingFields,
+  formatLeftoverFieldsForAdditionalInfo,
+  mergeAdditionalInfo,
+  ADDITIONAL_INFO_AUTO_MARKER,
 } from '@/lib/listingSemantics';
 
 const listingText = `
@@ -86,5 +89,77 @@ describe('listing extraction semantics', () => {
       rent: 2525,
       raw_extracted: { ok: true },
     });
+  });
+
+  it('does not let an empty-string prose value overwrite a good mapped value', () => {
+    const result = reconcileListingExtraction({
+      mapped: { pet_policy: 'Cats allowed, no dogs' },
+      prose: { pet_policy: '' },
+      text: '',
+    });
+
+    expect(result.pet_policy).toBe('Cats allowed, no dogs');
+  });
+});
+
+describe('additional info fallback net', () => {
+  it('surfaces broker/application fee, utilities, and commute even though they map to their own columns', () => {
+    const lines = formatLeftoverFieldsForAdditionalInfo({
+      resolved: {
+        broker_fee: 500,
+        application_fee: 75,
+        utilities_included: { heat: true, electricity: false },
+        commute_minutes: 12,
+      },
+      proseRaw: {},
+    });
+
+    expect(lines).toEqual(expect.arrayContaining([
+      'Broker fee: $500',
+      'Application fee: $75',
+      expect.stringContaining('heat included'),
+      'Commute mentioned in listing: 12 min each way',
+    ]));
+  });
+
+  it('surfaces prose fields that map to no known column at all', () => {
+    const lines = formatLeftoverFieldsForAdditionalInfo({
+      resolved: {},
+      proseRaw: { move_in_special: '1 month free on a 13-month lease', field_evidence: {} },
+    });
+
+    expect(lines).toEqual(['move in special: 1 month free on a 13-month lease']);
+  });
+
+  it('ignores extraction-envelope metadata keys', () => {
+    const lines = formatLeftoverFieldsForAdditionalInfo({
+      resolved: {},
+      proseRaw: { field_evidence: { rent: 'quote' }, missing_fields: ['rent'], __extractionFailed: true },
+    });
+
+    expect(lines).toEqual([]);
+  });
+
+  it('merges without duplicating and regenerates the auto section on each pass', () => {
+    const first = mergeAdditionalInfo(null, ['Broker fee: $500']);
+    expect(first).toContain(ADDITIONAL_INFO_AUTO_MARKER);
+
+    const second = mergeAdditionalInfo(first, ['Broker fee: $500', 'Application fee: $75']);
+    expect(second.match(/Broker fee: \$500/g)).toHaveLength(1);
+    expect(second).toContain('Application fee: $75');
+  });
+
+  it('never clobbers text the user typed above the auto marker', () => {
+    const userText = 'Landlord said they might allow a dog if we ask.';
+    const merged = mergeAdditionalInfo(userText, ['Broker fee: $500']);
+
+    expect(merged.startsWith(userText)).toBe(true);
+    expect(merged).toContain('Broker fee: $500');
+  });
+
+  it('leaves existing text alone when nothing new is detected', () => {
+    const existing = `My own note.\n\n${ADDITIONAL_INFO_AUTO_MARKER}\n- Broker fee: $500`;
+
+    expect(mergeAdditionalInfo(existing, [])).toBe(existing);
   });
 });

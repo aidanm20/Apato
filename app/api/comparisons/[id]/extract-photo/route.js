@@ -7,6 +7,8 @@ import {
   reconcileListingExtraction,
   referencesMissingOptionalColumn,
   stripUnsupportedOptionalListingFields,
+  formatLeftoverFieldsForAdditionalInfo,
+  mergeAdditionalInfo,
 } from '@/lib/listingSemantics';
 
 const TYPED_FIELDS = [
@@ -73,7 +75,10 @@ export async function POST(request, { params }) {
       system: PHOTO_EXTRACTION_SYSTEM,
       prompt: PROMPT,
       images: images.map((img) => ({ mediaType: img.mediaType, data: img.data })),
-      maxTokens: 800,
+      // The prompt asks for every field plus a field_evidence quote per field
+      // plus missing_fields — on a photo with lots of legible info that can
+      // exceed 800 tokens and get cut off mid-object, breaking the JSON.
+      maxTokens: 1600,
     });
   } catch (err) {
     return Response.json({ error: `Extraction failed: ${err.message}` }, { status: 502 });
@@ -92,6 +97,21 @@ export async function POST(request, { params }) {
     if (resolved[field] !== undefined) updates[field] = resolved[field];
   }
   updates.missing_fields = missingListingFields(TYPED_FIELDS, updates);
+
+  // Fields that lost their manual edit box in PropertyEditor (broker fee,
+  // application fee, utilities) still populate their normal columns above —
+  // this just also mirrors them into additional_info, plus anything else
+  // Claude extracted that maps to no known field at all.
+  const leftoverLines = formatLeftoverFieldsForAdditionalInfo({ resolved, proseRaw: extracted });
+  if (leftoverLines.length > 0) {
+    const { data: existingRow } = await supabase
+      .from('comparison_properties')
+      .select('additional_info')
+      .eq('id', propertyId)
+      .eq('comparison_id', comparisonId)
+      .single();
+    updates.additional_info = mergeAdditionalInfo(existingRow?.additional_info, leftoverLines);
+  }
 
   let { data, error } = await supabase
     .from('comparison_properties')

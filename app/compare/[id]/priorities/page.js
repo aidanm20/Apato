@@ -30,8 +30,9 @@ const SECTIONS = [
 function defaultAnswers(value = {}) {
   return {
     ...value,
-    budget: { maximum: 3000, comfortable: null, moveIn: null, importance: 3, context: '', ...(value.budget ?? {}) },
+    budget: { maximum: 3000, comfortable: null, moveIn: null, importance: 3, moveInImportance: 3, context: '', ...(value.budget ?? {}) },
     commute: { skip: false, address: '', lat: null, lng: null, mode: null, ...(value.commute ?? {}), targetMinutes: null },
+    space: { importance: 3, ...(value.space ?? {}) },
     pet: value.pet ?? { id: 'none', label: 'No pet', hasPet: false },
     parking: value.parking ?? { id: 'none', label: 'No parking needed', needsParking: false },
     household: { sharing: false, totalPeople: 2, splitMethod: 'equal', userSharePercent: null, ...(value.household ?? {}) },
@@ -58,7 +59,7 @@ function naturalList(items) {
 
 const HOME_SUMMARY_PHRASES = {
   'In-unit laundry': 'in-unit laundry',
-  'Elevator building': 'an elevator',
+  'Air conditioning': 'air conditioning',
   Dishwasher: 'a dishwasher',
   'Outdoor space': 'outdoor space',
   'Bright natural light': 'bright natural light',
@@ -564,6 +565,7 @@ export default function PrioritiesPage() {
                   </div>
                   {answers.budget.comfortable && answers.budget.maximum && answers.budget.comfortable > answers.budget.maximum && <p className="text-sm font-semibold text-coral">Comfortable cost cannot be above your maximum.</p>}
                   <ImportanceControl label="How much should monthly cost drive the decision?" value={answers.budget.importance} onChange={(importance) => updateAnswer('budget', { importance })} />
+                  <ImportanceControl label="How much should move-in cash drive the decision?" value={answers.budget.moveInImportance} onChange={(moveInImportance) => updateAnswer('budget', { moveInImportance })} />
                 </div>
               )}
 
@@ -589,6 +591,7 @@ export default function PrioritiesPage() {
               {section.id === 'must_haves' && (
                 <div className="space-y-5">
                   <PreferenceRows options={HOME_WANT_OPTIONS} ratings={ratings} buckets={[{ id: 'nice_to_have', label: 'Nice to have', active: 'bg-iris-soft' }, { id: 'must_have', label: 'Must-have', active: 'bg-zest' }]} onChange={setRating} />
+                  <div className="border-t-2 border-ink/10 pt-4"><ImportanceControl label="How much should apartment size drive the decision?" value={answers.space.importance} onChange={(importance) => updateAnswer('space', { importance })} /></div>
                   <div className="border-t-2 border-ink/10 pt-4"><p className="mb-2 text-sm font-bold">Bringing a pet?</p><div className="flex flex-wrap gap-2">{[{ id: 'none', label: 'No pet', hasPet: false }, { id: 'cat', label: 'Cat', hasPet: true }, { id: 'dog', label: 'Dog', hasPet: true }, { id: 'other', label: 'Other / multiple', hasPet: true }].map((option) => <Chip key={option.id} label={option.label} selected={answers.pet.id === option.id} onClick={() => setAnswers((current) => ({ ...current, pet: option }))} />)}</div></div>
                   <div className="border-t-2 border-ink/10 pt-4"><p className="mb-2 text-sm font-bold">Parking</p><div className="flex flex-wrap gap-2">{[{ id: 'none', label: 'No parking needed', needsParking: false }, { id: 'on_site_required', label: 'On-site required', needsParking: true }, { id: 'nearby_paid_ok', label: 'Nearby paid is okay', needsParking: true }, { id: 'street_ok', label: 'Street parking is okay', needsParking: true }].map((option) => <Chip key={option.id} label={option.label} selected={answers.parking.id === option.id} onClick={() => setAnswers((current) => ({ ...current, parking: option }))} />)}</div></div>
                 </div>

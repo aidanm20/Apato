@@ -7,6 +7,8 @@ import {
   reconcileListingExtraction,
   referencesMissingOptionalColumn,
   stripUnsupportedOptionalListingFields,
+  formatLeftoverFieldsForAdditionalInfo,
+  mergeAdditionalInfo,
 } from '@/lib/listingSemantics';
 
 const TYPED_FIELDS = [
@@ -62,15 +64,20 @@ export async function POST(request, { params }) {
     }, { status: 400 });
   }
 
+  const prompt = buildPrompt({ sourceUrl, rawText });
   let extracted;
-  try {
-    extracted = await askClaudeJSON({
-      system: EXTRACTION_SYSTEM,
-      prompt: buildPrompt({ sourceUrl, rawText }),
-      maxTokens: 800,
-    });
-  } catch (err) {
-    return Response.json({ error: `Extraction failed: ${err.message}` }, { status: 502 });
+  let lastErr;
+  for (const maxTokens of [800, 1500]) {
+    try {
+      extracted = await askClaudeJSON({ system: EXTRACTION_SYSTEM, prompt, maxTokens });
+      lastErr = null;
+      break;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  if (lastErr) {
+    return Response.json({ error: `Extraction failed: ${lastErr.message}` }, { status: 502 });
   }
 
   const resolved = reconcileListingExtraction({ mapped: extracted, prose: extracted, text: rawText });
@@ -83,6 +90,21 @@ export async function POST(request, { params }) {
     if (resolved[field] !== undefined) updates[field] = resolved[field];
   }
   updates.missing_fields = missingListingFields(TYPED_FIELDS, resolved);
+
+  // Fields that lost their manual edit box in PropertyEditor (broker fee,
+  // application fee, utilities) still populate their normal columns above —
+  // this just also mirrors them into additional_info, plus anything else
+  // Claude extracted that maps to no known field at all.
+  const leftoverLines = formatLeftoverFieldsForAdditionalInfo({ resolved, proseRaw: extracted });
+  if (leftoverLines.length > 0) {
+    const { data: existingRow } = await supabase
+      .from('comparison_properties')
+      .select('additional_info')
+      .eq('id', propertyId)
+      .eq('comparison_id', comparisonId)
+      .single();
+    updates.additional_info = mergeAdditionalInfo(existingRow?.additional_info, leftoverLines);
+  }
 
   let { data, error } = await supabase
     .from('comparison_properties')

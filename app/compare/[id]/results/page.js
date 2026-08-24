@@ -17,6 +17,7 @@ import Blob from '@/components/Blob';
 import { HandDrawnUnderline } from '@/components/VisualPrimitives';
 import { furthestStepIndex } from '@/lib/steps';
 import { buildResultsInsights, resultsVersion } from '@/lib/resultsInsights';
+import { propertyLabel } from '@/lib/propertyLabel';
 
 function withoutUnreliableTransit(scoresByPropertyId, profile, commuteByPropertyId) {
   if (profile?.commute_mode !== 'transit') return scoresByPropertyId ?? {};
@@ -293,7 +294,13 @@ export default function ResultsPage() {
 
   const isSingle = data.properties.length === 1;
   const cardGridCols = isSingle ? 'max-w-md mx-auto' : data.properties.length >= 3 ? 'md:grid-cols-3' : 'md:grid-cols-2';
-  const rankedProperties = insights.ranking.map((rank) => data.properties.find((property) => property.id === rank.propertyId)).filter(Boolean);
+  // Card order is always alphabetical by display name — independent of fit —
+  // so the grid doesn't reshuffle as scores change. Rank/best-fit badges below
+  // still come from insights.ranking, the actual score-based order.
+  const rankByPropertyId = Object.fromEntries(insights.ranking.map((entry) => [entry.propertyId, entry.rank]));
+  const alphabeticalProperties = [...data.properties].sort((left, right) => (
+    propertyLabel(left, '').localeCompare(propertyLabel(right, ''), undefined, { sensitivity: 'base' })
+  ));
   const take = preview ? insights.deterministicTake : data.comparison.results_take ?? insights.deterministicTake;
 
   return (
@@ -334,12 +341,13 @@ export default function ResultsPage() {
 
         <section>
           <div className={`grid grid-cols-1 ${cardGridCols} gap-4`}>
-            {rankedProperties.map((property, rankIndex) => {
+            {alphabeticalProperties.map((property, displayIndex) => {
               const originalIndex = data.properties.findIndex((item) => item.id === property.id);
               const summary = cardSummary(insights, property.id);
+              const rank = rankByPropertyId[property.id] ?? null;
               return (
-                <div key={property.id} className={`${playReveal ? 'results-card-reveal' : ''} transition-all duration-200`} style={playReveal ? { animationDelay: `${300 + rankIndex * 140}ms` } : undefined}>
-                  <PropertyCard property={property} index={originalIndex} costLineItems={activeCosts[property.id]} costSummary={activeCostSummary[property.id]} score={activeScores[property.id]} commute={activeCommute[property.id]} isBestFit={!isSingle && rankIndex === 0} rank={rankIndex + 1} summaryStrength={summary.strength} summaryTradeoff={summary.tradeoff} onSeeWhy={() => document.getElementById('priority-fit')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
+                <div key={property.id} className={`${playReveal ? 'results-card-reveal' : ''} transition-all duration-200`} style={playReveal ? { animationDelay: `${300 + displayIndex * 140}ms` } : undefined}>
+                  <PropertyCard property={property} index={originalIndex} costLineItems={activeCosts[property.id]} costSummary={activeCostSummary[property.id]} score={activeScores[property.id]} commute={activeCommute[property.id]} isBestFit={!isSingle && rank === 1} rank={rank} summaryStrength={summary.strength} summaryTradeoff={summary.tradeoff} onSeeWhy={() => document.getElementById('priority-fit')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
                 </div>
               );
             })}

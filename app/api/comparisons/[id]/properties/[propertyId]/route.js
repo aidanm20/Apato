@@ -7,14 +7,14 @@ const EDITABLE_FIELDS = [
   'utility_cost_overrides',
   'deposit_amount', 'broker_fee', 'application_fee', 'other_movein_fees',
   'required_fees_status', 'deposit_rule', 'application_fee_basis', 'available_date',
-  'listing_updated_at', 'photo_reliability', 'extraction_evidence',
+  'listing_updated_at', 'photo_reliability', 'extraction_evidence', 'additional_info',
   'lease_term_months', 'image_urls', 'missing_fields', 'user_confirmed',
   'fact_states',
 ];
 
 const OPTIONAL_LISTING_SEMANTIC_FIELDS = [
   'required_fees_status', 'deposit_rule', 'application_fee_basis', 'available_date',
-  'listing_updated_at', 'photo_reliability', 'extraction_evidence',
+  'listing_updated_at', 'photo_reliability', 'extraction_evidence', 'additional_info',
 ];
 
 function referencesMissingOptionalColumn(error) {

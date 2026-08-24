@@ -16,6 +16,8 @@ import {
   reconcileListingExtraction,
   referencesMissingOptionalColumn,
   stripUnsupportedOptionalListingFields,
+  formatLeftoverFieldsForAdditionalInfo,
+  mergeAdditionalInfo,
 } from '@/lib/listingSemantics';
 
 // Apify sync runs typically take 15-40s (see lib/apify.js). Raise the
@@ -58,22 +60,17 @@ function buildExtractionText(description, rawItem) {
   return extras.length > 0 ? `${base}\n\n${extras.join('\n')}`.trim() : base;
 }
 
-// Converts the loose prose-extraction reply for elevator/laundry into the
-// same fact_states shape the structured mapping (zillowMapping.js) and the
-// manual PropertyEditor form both use.
+// Converts the loose prose-extraction reply for laundry (and other boolean
+// facts) into the same fact_states shape the structured mapping
+// (zillowMapping.js) and the manual PropertyEditor form both use.
 function proseFactsToFactStates(proseUpdates) {
   const facts = {};
-  if (typeof proseUpdates.elevator === 'boolean') {
-    facts.elevator = proseUpdates.elevator
-      ? { status: 'confirmed_present', value: true, source: 'listing' }
-      : { status: 'confirmed_absent', value: false, source: 'listing' };
-  }
   if (['in_unit', 'shared', 'none'].includes(proseUpdates.laundry)) {
     facts.laundry = proseUpdates.laundry === 'none'
       ? { status: 'confirmed_absent', value: 'none', source: 'listing' }
       : { status: 'confirmed_present', value: proseUpdates.laundry, source: 'listing' };
   }
-  for (const field of FACT_STATE_FIELDS.filter((key) => !['elevator', 'laundry'].includes(key))) {
+  for (const field of FACT_STATE_FIELDS.filter((key) => key !== 'laundry')) {
     if (typeof proseUpdates[field] !== 'boolean') continue;
     facts[field] = {
       status: proseUpdates[field] ? 'confirmed_present' : 'confirmed_absent',
@@ -110,33 +107,35 @@ broker_fee (number), application_fee (number), application_fee_basis ("per_appli
   package_service (boolean), business_center (boolean), rooftop_deck (boolean),
   private_outdoor_space (boolean), hardwood_floors (boolean).
   For boolean fields, only return false when the text explicitly confirms absence.
-elevator (boolean — true only if the description confirms the building has one),
 laundry (string, one of "in_unit", "shared", "none" — only if the description states which).
 For utilities_included, true means explicitly included and false means explicitly tenant-paid/not included; omit unknown utilities.
 For “1 mo security”, return deposit_rule with multiplier 1 and never return deposit_amount: 1.
 Also return field_evidence as an object mapping each returned field to a short exact supporting phrase.
 Omit any field not stated in the text — never guess.`;
 
-  try {
-    return await askClaudeJSON({
-      system: SCRAPE_SYSTEM,
-      prompt,
-      // Covers up to 8 fields at once (deposit/broker/application fee,
-      // other_movein_fees object, pet_policy/parking_info prose,
-      // lease_term_months, elevator, laundry) — 450 was tight enough that a
-      // verbose pet_policy/parking_info value could truncate the JSON and
-      // silently drop every other field in the same response.
-      maxTokens: 700,
-    });
-  } catch (err) {
-    // Was previously a bare `return {}` — a truncated/malformed JSON reply
-    // here used to silently blank out deposit/broker/application fee and
-    // lease-term-months together with no trace, making it look like the
-    // listing just didn't state them. Log so a real failure is at least
-    // diagnosable instead of indistinguishable from "not in the listing".
-    console.error('[scrape] description extraction pass failed:', err.message);
-    return {};
+  // Covers up to 8+ fields at once (deposit/broker/application fee,
+  // other_movein_fees object, pet_policy/parking_info prose,
+  // lease_term_months, laundry, amenity booleans + field_evidence
+  // quotes) — 700 was tight enough that a listing with lots to say could
+  // still truncate the JSON and silently drop every field in the response.
+  // Retry once at a materially higher budget before giving up.
+  const attempts = [700, 1400];
+  let lastErr;
+  for (const maxTokens of attempts) {
+    try {
+      return await askClaudeJSON({ system: SCRAPE_SYSTEM, prompt, maxTokens });
+    } catch (err) {
+      lastErr = err;
+    }
   }
+  // Was previously a bare `return {}` — a truncated/malformed JSON reply
+  // here used to silently blank out deposit/broker/application fee and
+  // lease-term-months together with no trace, making it look like the
+  // listing just didn't state them. Log, and return a marker so the caller
+  // can surface a visible note in additional_info instead of it being
+  // indistinguishable from "not in the listing".
+  console.error('[scrape] description extraction pass failed after retry:', lastErr.message);
+  return { __extractionFailed: true };
 }
 
 export async function POST(request, { params }) {
@@ -207,7 +206,7 @@ export async function POST(request, { params }) {
   }
   updates.missing_fields = missingListingFields(TYPED_FIELDS, updates);
 
-  // elevator/laundry live in fact_states, not a plain column — merge onto
+  // air_conditioning/laundry live in fact_states, not a plain column — merge onto
   // whatever's already there (e.g. a previously user-confirmed commute time)
   // instead of overwriting it. Only touch fact_states at all if we actually
   // found something new.
@@ -217,14 +216,32 @@ export async function POST(request, { params }) {
     const value = mapped[field] ?? proseFacts[field];
     if (value) factUpdates[field] = value;
   }
-  if (Object.keys(factUpdates).length > 0) {
-    const { data: existing } = await supabase
+
+  // Fields that lost their manual edit box in PropertyEditor (broker fee,
+  // application fee, utilities, commute mentions) still populate their
+  // normal columns above — this just also mirrors them into additional_info
+  // so a user without a dedicated box can still see them. Anything the
+  // Claude pass returned that maps to no known field at all lands here too,
+  // as the general fallback net.
+  const leftoverLines = formatLeftoverFieldsForAdditionalInfo({ resolved, proseRaw: proseUpdates });
+  if (proseUpdates.__extractionFailed) {
+    leftoverLines.push("Some details from this listing's description couldn't be auto-read this time — try Rescan listing again, or check the original listing for anything missing above.");
+  }
+
+  let existingRow = null;
+  if (Object.keys(factUpdates).length > 0 || leftoverLines.length > 0) {
+    ({ data: existingRow } = await supabase
       .from('comparison_properties')
-      .select('fact_states')
+      .select('fact_states, additional_info')
       .eq('id', propertyId)
       .eq('comparison_id', comparisonId)
-      .single();
-    updates.fact_states = { ...(existing?.fact_states ?? {}), ...factUpdates };
+      .single());
+  }
+  if (Object.keys(factUpdates).length > 0) {
+    updates.fact_states = { ...(existingRow?.fact_states ?? {}), ...factUpdates };
+  }
+  if (leftoverLines.length > 0) {
+    updates.additional_info = mergeAdditionalInfo(existingRow?.additional_info, leftoverLines);
   }
 
   let { data, error } = await supabase

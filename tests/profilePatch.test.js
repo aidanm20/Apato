@@ -9,10 +9,10 @@ describe('structured profile patches', () => {
         { op: 'set_budget', value: 3200, evidence_text: 'max budget $3,200' },
         { op: 'set_commute_destination', value: 'Grand Central', evidence_text: 'I work near Grand Central' },
         {
-          op: 'upsert_requirement', evidence_text: 'I absolutely need an elevator',
+          op: 'upsert_requirement', evidence_text: 'I absolutely need AC',
           requirement: {
-            id: 'conversation_elevator', field: 'elevator', kind: 'requirement', strength: 'firm', desired_value: true,
-            label: 'Elevator', exceptions: [], source: 'conversation', evidence_text: 'I absolutely need an elevator',
+            id: 'conversation_ac', field: 'air_conditioning', kind: 'requirement', strength: 'firm', desired_value: true,
+            label: 'AC', exceptions: [], source: 'conversation', evidence_text: 'I absolutely need AC',
           },
         },
         {

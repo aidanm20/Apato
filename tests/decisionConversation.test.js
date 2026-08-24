@@ -48,7 +48,7 @@ describe('free-form Rae decision turns', () => {
         },
         fact_states: {
           commute: { status: 'confirmed_present', value: 22 },
-          elevator: { status: 'confirmed_present', value: true },
+          air_conditioning: { status: 'confirmed_present', value: true },
           laundry: { status: 'confirmed_present', value: 'shared' },
         },
       }],

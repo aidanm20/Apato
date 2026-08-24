@@ -5,11 +5,9 @@ import { PROPERTY_COLOR } from '@/lib/chartColors';
 import RLButton from '@/components/RLButton';
 import { propertyLabel } from '@/lib/propertyLabel';
 
-const UTILITY_KEYS = ['heat', 'hot_water', 'electricity', 'gas', 'water', 'internet'];
 const MORE_DETAILS_FIELDS = [
   'sqft', 'property_type', 'pet_policy', 'parking_info',
-  'deposit_amount', 'broker_fee', 'application_fee', 'lease_term_months',
-  'required_fees_status', 'available_date',
+  'deposit_amount', 'lease_term_months',
 ];
 
 function toFormState(property) {
@@ -24,24 +22,17 @@ function toFormState(property) {
     property_type: property.property_type ?? '',
     pet_policy: property.pet_policy ?? '',
     parking_info: property.parking_info ?? '',
-    utilities_included: property.utilities_included ?? {},
     deposit_amount: property.deposit_amount ?? '',
     deposit_rule: property.deposit_rule ?? null,
-    broker_fee: property.broker_fee ?? '',
-    application_fee: property.application_fee ?? '',
-    application_fee_basis: property.application_fee_basis ?? '',
-    required_fees_status: property.required_fees_status ?? '',
-    available_date: property.available_date ?? '',
     photo_reliability: property.photo_reliability ?? '',
     lease_term_months: property.lease_term_months ?? '',
-    image_urls: (property.image_urls ?? []).join(', '),
-    elevator: property.fact_states?.elevator?.status === 'confirmed_present'
+    air_conditioning: property.fact_states?.air_conditioning?.status === 'confirmed_present'
       ? 'yes'
-      : property.fact_states?.elevator?.status === 'confirmed_absent'
+      : property.fact_states?.air_conditioning?.status === 'confirmed_absent'
         ? 'no'
         : '',
     laundry: property.fact_states?.laundry?.value ?? '',
-    commute_minutes: property.fact_states?.commute?.value ?? '',
+    additional_info: property.additional_info ?? '',
   };
 }
 
@@ -60,7 +51,8 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
   // since they still need review.
   const [expanded, setExpanded] = useState(!property.user_confirmed);
   const [showMore, setShowMore] = useState(
-    () => property.source !== 'manual' && (property.missing_fields ?? []).some((f) => MORE_DETAILS_FIELDS.includes(f))
+    () => (property.source !== 'manual' && (property.missing_fields ?? []).some((f) => MORE_DETAILS_FIELDS.includes(f)))
+      || !!property.additional_info?.trim()
   );
   const [showFloorPlans, setShowFloorPlans] = useState(false);
   const color = PROPERTY_COLOR[index % PROPERTY_COLOR.length];
@@ -71,16 +63,6 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
 
   function update(field, value) {
     setForm((f) => ({ ...f, [field]: value }));
-  }
-
-  function setUtilityStatus(key, status) {
-    setForm((f) => ({
-      ...f,
-      utilities_included: Object.fromEntries(Object.entries({
-        ...f.utilities_included,
-        ...(status === 'included' ? { [key]: true } : status === 'tenant_paid' ? { [key]: false } : {}),
-      }).filter(([candidate]) => status !== 'unknown' || candidate !== key)),
-    }));
   }
 
   function updateDepositAmount(value) {
@@ -101,47 +83,55 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
       property_type: form.property_type || null,
       pet_policy: form.pet_policy || null,
       parking_info: form.parking_info || null,
-      utilities_included: form.utilities_included,
       deposit_amount: toNumberOrNull(form.deposit_amount),
-      broker_fee: toNumberOrNull(form.broker_fee),
-      application_fee: toNumberOrNull(form.application_fee),
       lease_term_months: toNumberOrNull(form.lease_term_months),
-      image_urls: form.image_urls.split(',').map((s) => s.trim()).filter(Boolean),
+      // broker_fee, application_fee, application_fee_basis,
+      // utilities_included, image_urls, required_fees_status,
+      // available_date, and photo_reliability no longer have an edit box
+      // here — they're scraper/Claude-populated only now, so we
+      // deliberately don't send them at all and let whatever the scraper
+      // found stand.
       fact_states: {
         ...(property.fact_states ?? {}),
-        elevator: form.elevator === 'yes'
+        air_conditioning: form.air_conditioning === 'yes'
           ? { status: 'confirmed_present', value: true, source: 'user' }
-          : form.elevator === 'no'
+          : form.air_conditioning === 'no'
             ? { status: 'confirmed_absent', value: false, source: 'user' }
             : { status: 'unknown', value: null, source: 'user' },
         laundry: form.laundry
           ? { status: 'confirmed_present', value: form.laundry, source: 'user' }
           : { status: 'unknown', value: null, source: 'user' },
-        commute: form.commute_minutes !== ''
-          ? { status: 'confirmed_present', value: toNumberOrNull(form.commute_minutes), source: 'user' }
-          : { status: 'unknown', value: null, source: 'user' },
+        // commute also lost its manual override box — the spread above
+        // preserves whatever's already there (scraped or a prior manual
+        // value) instead of touching it.
       },
+      additional_info: form.additional_info.trim() || null,
     };
 
-    // These fields are available after migration 0009. Omit them when an
+    // These fields are available after migration 0009+. Omit them when an
     // older Rental Case row came from a schema that does not expose them yet.
     const optionalFields = {
       deposit_rule: form.deposit_rule,
-      application_fee_basis: form.application_fee_basis || null,
-      required_fees_status: form.required_fees_status || null,
-      available_date: form.available_date || null,
-      photo_reliability: form.photo_reliability || null,
       extraction_evidence: property.extraction_evidence ?? {},
     };
     for (const [field, value] of Object.entries(optionalFields)) {
       if (Object.prototype.hasOwnProperty.call(property, field)) payload[field] = value;
     }
-    payload.missing_fields = Object.entries(payload)
-      .filter(([k, v]) => ![
-        'nickname', 'utilities_included', 'image_urls', 'deposit_rule',
-        'application_fee_basis', 'photo_reliability', 'extraction_evidence',
-      ].includes(k) && (v === null || v === ''))
-      .map(([k]) => k);
+    // Fields no longer sent in this payload (broker_fee, application_fee,
+    // utilities_included, application_fee_basis, commute) keep whatever
+    // missing-status they already had, instead of the recompute below
+    // silently treating "not in this payload" as "not missing".
+    const untouchedMissingFields = (property.missing_fields ?? []).filter(
+      (f) => !Object.prototype.hasOwnProperty.call(payload, f)
+    );
+    payload.missing_fields = [
+      ...Object.entries(payload)
+        .filter(([k, v]) => ![
+          'nickname', 'deposit_rule', 'extraction_evidence', 'additional_info',
+        ].includes(k) && (v === null || v === ''))
+        .map(([k]) => k),
+      ...untouchedMissingFields,
+    ];
     payload.user_confirmed = true;
 
     try {
@@ -275,19 +265,6 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
               Rent is a &ldquo;starting at&rdquo; estimate
             </label>
 
-            <label className="col-span-2">
-              <span className="block text-xs text-ink/60 mb-0.5">Additional required fees</span>
-              <select className={inputClass(isMissing('required_fees_status'))} value={form.required_fees_status}
-                onChange={(e) => update('required_fees_status', e.target.value)}>
-                <option value="">Not confirmed</option>
-                <option value="unconfirmed">The listing says required fees may apply</option>
-                <option value="none_confirmed">No additional required fees confirmed</option>
-              </select>
-              {form.required_fees_status === 'unconfirmed' && (
-                <span className="block mt-1 text-xs text-coral">Base rent is listed, but the true monthly total still needs confirmation.</span>
-              )}
-            </label>
-
             {property.rent_min != null && property.rent_max != null && property.rent_min !== property.rent_max && (
               <div className="col-span-2 -mt-1.5">
                 <p className="text-xs text-ink/60">
@@ -337,27 +314,25 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
               onClick={() => setShowMore(true)}
               className="text-xs font-semibold text-signal hover:underline mt-4"
             >
-              + Add more details (sqft, fees, utilities, policies)
+              + More details (size, pet & parking rules, lease term)
             </button>
           )}
 
           {showMore && (
             <div className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm mt-3 pt-3 border-t-2 border-ink/15">
               <label className="col-span-2">
-                <span className="block text-xs text-ink/60 mb-0.5">Photo URLs (comma separated)</span>
-                <input className={inputClass(false)} value={form.image_urls}
-                  onChange={(e) => update('image_urls', e.target.value)}
-                  placeholder="https://example.com/photo1.jpg, https://example.com/photo2.jpg" />
-              </label>
-
-              <label className="col-span-2">
-                <span className="block text-xs text-ink/60 mb-0.5">Photos show</span>
-                <select className={inputClass(false)} value={form.photo_reliability}
-                  onChange={(e) => update('photo_reliability', e.target.value)}>
-                  <option value="">Not confirmed</option>
-                  <option value="exact_unit">This exact unit</option>
-                  <option value="representative">Another unit / representative layout</option>
-                </select>
+                <span className="block text-xs text-ink/60 mb-0.5">Anything else about this place?</span>
+                <textarea
+                  className={`${inputClass(false)} min-h-[72px] resize-y`}
+                  value={form.additional_info}
+                  onChange={(e) => update('additional_info', e.target.value)}
+                  placeholder="Fees, quirks, move-in notes — anything that doesn't fit above. We'll also drop in details we spot from the listing that don't have their own box."
+                />
+                {form.additional_info?.includes('From the listing (auto-detected)') && (
+                  <span className="block mt-1 text-xs text-ink/50">
+                    The auto-detected lines below came from the listing — edit or delete anything that&apos;s wrong.
+                  </span>
+                )}
               </label>
 
               <label>
@@ -384,9 +359,9 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
               </label>
 
               <label>
-                <span className="block text-xs text-ink/60 mb-0.5">Elevator</span>
-                <select className={inputClass(false)} value={form.elevator}
-                  onChange={(e) => update('elevator', e.target.value)}>
+                <span className="block text-xs text-ink/60 mb-0.5">AC</span>
+                <select className={inputClass(false)} value={form.air_conditioning}
+                  onChange={(e) => update('air_conditioning', e.target.value)}>
                   <option value="">Not confirmed</option>
                   <option value="yes">Confirmed</option>
                   <option value="no">Confirmed absent</option>
@@ -404,36 +379,6 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
                 </select>
               </label>
 
-              <label className="col-span-2">
-                <span className="block text-xs text-ink/60 mb-0.5">Known commute (minutes each way)</span>
-                <input className={inputClass(false)} type="number" min="0" value={form.commute_minutes}
-                  onChange={(e) => update('commute_minutes', e.target.value)} placeholder="Optional for this comparison" />
-              </label>
-
-              <div className="col-span-2">
-                <p className="text-xs text-ink/60 mb-1.5">Utilities</p>
-                <div className="grid grid-cols-2 gap-2">
-                  {UTILITY_KEYS.map((key) => (
-                    <label key={key} className="text-xs text-ink/70">
-                      <span className="block capitalize mb-0.5">{key.replace('_', ' ')}</span>
-                      <select
-                        className={inputClass(false)}
-                        value={form.utilities_included?.[key] === true
-                          ? 'included'
-                          : form.utilities_included?.[key] === false
-                            ? 'tenant_paid'
-                            : 'unknown'}
-                        onChange={(event) => setUtilityStatus(key, event.target.value)}
-                      >
-                        <option value="unknown">Not confirmed</option>
-                        <option value="included">Included</option>
-                        <option value="tenant_paid">Tenant-paid</option>
-                      </select>
-                    </label>
-                  ))}
-                </div>
-              </div>
-
               <label>
                 <span className="block text-xs text-ink/60 mb-0.5">Security deposit</span>
                 <input className={inputClass(isMissing('deposit_amount'))} type="number" value={form.deposit_amount}
@@ -443,30 +388,6 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
                     Calculated from {form.deposit_rule.multiplier} month{Number(form.deposit_rule.multiplier) === 1 ? '' : 's'} of rent.
                   </span>
                 )}
-              </label>
-              <label>
-                <span className="block text-xs text-ink/60 mb-0.5">Broker fee</span>
-                <input className={inputClass(isMissing('broker_fee'))} type="number" value={form.broker_fee}
-                  onChange={(e) => update('broker_fee', e.target.value)} />
-              </label>
-              <label>
-                <span className="block text-xs text-ink/60 mb-0.5">Application fee</span>
-                <input className={inputClass(isMissing('application_fee'))} type="number" value={form.application_fee}
-                  onChange={(e) => update('application_fee', e.target.value)} />
-              </label>
-              <label>
-                <span className="block text-xs text-ink/60 mb-0.5">Application fee applies</span>
-                <select className={inputClass(false)} value={form.application_fee_basis}
-                  onChange={(e) => update('application_fee_basis', e.target.value)}>
-                  <option value="">Not confirmed</option>
-                  <option value="per_applicant">Per applicant</option>
-                  <option value="per_household">Per household</option>
-                </select>
-              </label>
-              <label>
-                <span className="block text-xs text-ink/60 mb-0.5">Available date</span>
-                <input className={inputClass(isMissing('available_date'))} type="date" value={form.available_date}
-                  onChange={(e) => update('available_date', e.target.value)} />
               </label>
               <label>
                 <span className="block text-xs text-ink/60 mb-0.5">Lease term (months)</span>
