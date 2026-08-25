@@ -55,17 +55,17 @@ export async function POST(request, { params }) {
     return Response.json({ error: 'propertyId is required.' }, { status: 400 });
   }
   if (!Array.isArray(images) || images.length === 0) {
-    return Response.json({ error: 'Upload at least one photo.' }, { status: 400 });
+    return Response.json({ error: 'Upload at least one image.' }, { status: 400 });
   }
   if (images.length > MAX_IMAGES) {
-    return Response.json({ error: `Upload at most ${MAX_IMAGES} photos.` }, { status: 400 });
+    return Response.json({ error: `Upload at most ${MAX_IMAGES} images.` }, { status: 400 });
   }
   for (const img of images) {
     if (!img || typeof img.data !== 'string' || !ALLOWED_MEDIA_TYPES.includes(img.mediaType)) {
-      return Response.json({ error: 'Each photo must be a JPEG, PNG, WebP, or GIF.' }, { status: 400 });
+      return Response.json({ error: 'Each image must be a JPEG, PNG, WebP, or GIF.' }, { status: 400 });
     }
     if (img.data.length > MAX_IMAGE_BYTES) {
-      return Response.json({ error: 'One of those photos is too large.' }, { status: 400 });
+      return Response.json({ error: 'One of those images is too large.' }, { status: 400 });
     }
   }
 

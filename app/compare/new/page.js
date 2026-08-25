@@ -120,7 +120,7 @@ const MODE_COPY = {
   compare: {
     title: 'Add your listings',
     intro: 'Add up to three listings you’ve already found. Confirm each one before moving on.',
-    emptyHint: 'Paste a listing link, add a photo, or enter details manually to add your first listing.',
+    emptyHint: 'Paste a listing link, upload images, or enter details manually to add your first listing.',
     max: 3,
     min: 2,
     belowMinHint: 'add at least 2 to compare',
@@ -128,7 +128,7 @@ const MODE_COPY = {
   single: {
     title: 'Add your listing',
     intro: 'Add the listing you’re considering. Confirm it’s correct before continuing.',
-    emptyHint: 'Paste a listing link, add a photo, or enter details manually to add it.',
+    emptyHint: 'Paste a listing link, upload images, or enter details manually to add it.',
     max: 1,
     min: 1,
     belowMinHint: 'add the apartment to continue',

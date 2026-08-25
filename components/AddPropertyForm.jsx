@@ -7,7 +7,7 @@ const ACCEPTED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gi
 
 const TABS = [
   { key: 'link', label: 'Paste a Listing Link' },
-  { key: 'photo', label: 'Add a Screenshot' },
+  { key: 'photo', label: 'Upload Images' },
   { key: 'manual', label: 'Enter Manually' },
 ];
 
@@ -90,8 +90,8 @@ function PhotoDropzone({ files, onChange }) {
         }`}
       >
         <span className="text-3xl" aria-hidden="true">📷</span>
-        <p className="text-sm font-semibold text-ink">Click to upload or drag screenshots of listings here</p>
-        <p className="text-xs text-ink/60">JPG, PNG, WebP</p>
+        <p className="text-sm font-semibold text-ink">Click to upload or drag listing images here</p>
+        <p className="text-xs text-ink/60">Screenshots, flyers, or signs · JPG, PNG, WebP</p>
         <input
           ref={inputRef}
           className="hidden"
@@ -353,15 +353,15 @@ export default function AddPropertyForm({ comparisonId, onAdded, onCollapse }) {
       {tab === 'photo' && (
         <div className="space-y-3">
           <p className="text-xs text-ink/60">
-            Add every photo you have of the listing (screenshots, a flyer, a window sign) and
-            we&rsquo;ll pull the address, rent, and other details out of all of them together.
+            Upload any images that show the listing&mdash;screenshots, flyers, or advertising
+            signs&mdash;and we&rsquo;ll pull the address, rent, and other details from them together.
           </p>
           <PhotoDropzone files={photoFiles} onChange={setPhotoFiles} />
           {photoFiles.length > 0 && (
-            <p className="text-xs text-ink/70">{photoFiles.length} photo{photoFiles.length > 1 ? 's' : ''} added</p>
+            <p className="text-xs text-ink/70">{photoFiles.length} image{photoFiles.length > 1 ? 's' : ''} uploaded</p>
           )}
           <RLButton onClick={handlePhotoSubmit} disabled={busy || photoFiles.length === 0}>
-            {busy ? 'Reading photos...' : 'Add listing'}
+            {busy ? 'Reading images...' : 'Add listing'}
           </RLButton>
         </div>
       )}
@@ -383,7 +383,7 @@ export default function AddPropertyForm({ comparisonId, onAdded, onCollapse }) {
           />
           <input
             className={fieldClass()}
-            placeholder="Photo URL (optional)"
+            placeholder="Image URL (optional)"
             value={manualImageUrl}
             onChange={(e) => setManualImageUrl(e.target.value)}
           />
