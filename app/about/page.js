@@ -1,6 +1,8 @@
+import Image from 'next/image';
 import Blob from '@/components/Blob';
 import RLButton from '@/components/RLButton';
 import { HandDrawnUnderline } from '@/components/VisualPrimitives';
+import teamPortraits from './team-portraits.png';
 
 export const metadata = {
   title: 'About Us | Apato',
@@ -198,11 +200,20 @@ export default function AboutPage() {
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             {TEAM.map((person) => (
               <article key={person.key} className="grid grid-cols-1 items-center gap-5 rounded-[2rem] border-2 border-ink bg-cream p-5 sm:grid-cols-[140px_1fr]">
-                <div
-                  className="grid aspect-square w-full place-items-center rounded-[1.5rem] bg-ink/[0.06] px-4 text-center text-xs font-bold uppercase tracking-[0.12em] text-ink/35"
-                  aria-label={`${person.name} portrait coming soon`}
-                >
-                  Portrait<br />coming soon
+                <div className="relative aspect-[3/4] w-full max-w-[180px] justify-self-center overflow-hidden sm:max-w-none">
+                  <Image
+                    src={teamPortraits}
+                    alt={`${person.name} illustrated portrait`}
+                    fill
+                    sizes="140px"
+                    draggable={false}
+                    className="pointer-events-none select-none object-cover"
+                    style={{
+                      objectPosition: person.key === 'aidan' ? 'left center' : 'right 52%',
+                      transform: person.key === 'aidan' ? 'scale(1.03) translate(2%, 2%)' : 'scale(1.09)',
+                      transformOrigin: person.key === 'aidan' ? 'center' : 'right center',
+                    }}
+                  />
                 </div>
                 <div>
                   <h3 className="font-display text-2xl font-extrabold">{person.name}</h3>
@@ -224,10 +235,10 @@ export default function AboutPage() {
         <Blob top="70%" left="9%" color="zest" size={320} opacity={0.45} />
         <div className="relative mx-auto max-w-3xl">
           <p className="mb-3 text-sm font-extrabold uppercase tracking-[0.18em] text-signal">We&rsquo;re still early</p>
-          <h2 className="mb-5 font-display text-3xl font-extrabold md:text-5xl">We&rsquo;d rather keep listening than pretend we have it figured out.</h2>
+          <h2 className="mb-5 font-display text-3xl font-extrabold md:text-5xl">We want more people in the conversation.</h2>
           <div className="mx-auto mb-8 max-w-2xl space-y-4 text-lg leading-relaxed text-ink/70">
-            <p>Apato grew out of conversations with renters, testing what actually helps, and narrowing the product when something didn&rsquo;t. We&rsquo;re still doing that.</p>
-            <p>If you&rsquo;re apartment hunting, recently moved, or have strong opinions about how rental decisions should work, we&rsquo;d love to have you along.</p>
+            <p>Apato started with conversations about what makes choosing a rental so difficult. Since then, we&rsquo;ve been testing ideas, learning what actually helps, and changing course when something doesn&rsquo;t.</p>
+            <p>Whether you&rsquo;re renting, building something in this space, interested in supporting the work, or simply have a perspective to share, we&rsquo;d love to hear from you.</p>
           </div>
           <RLButton href="/#newsletter" size="lg">Help shape Apato →</RLButton>
         </div>
