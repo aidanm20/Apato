@@ -7,7 +7,7 @@ import SelectDropdown from '@/components/SelectDropdown';
 import { COMMUTE_MODES, COMMUTE_MODE_LABEL } from '@/lib/commuteModes';
 import { AMENITY_CATEGORY_KEYWORDS, buildAmenityCategories } from '@/lib/amenityCategories';
 
-export default function LifestyleFit({ comparisonId, properties, profile }) {
+export default function LifestyleFit({ comparisonId, properties, profile, commuteByPropertyId = {}, readOnly = false }) {
   const hasWorkDestination = profile?.commute_lat != null && profile?.commute_lng != null;
   const destinationOptions = useMemo(() => {
     const personalized = buildAmenityCategories(profile).map((category) => ({
@@ -38,6 +38,16 @@ export default function LifestyleFit({ comparisonId, properties, profile }) {
   const [destinationType, setDestinationType] = useState(initialDestination);
   const [maxNearby, setMaxNearby] = useState(3);
   const destinationLabel = destinationOptions.find((option) => option.type === destinationType)?.label ?? 'Destination';
+  const initialRoutesByPropertyId = useMemo(() => Object.fromEntries(
+    Object.entries(commuteByPropertyId).map(([propertyId, commute]) => [propertyId, [{
+      provider: commute.provider === 'google_routes' || commute.mode === 'transit_google' ? 'google_routes' : commute.provider,
+      label: `To ${profile?.commute_destination_address ?? 'your destination'}`,
+      durationMinutes: commute.duration_minutes ?? commute.durationMinutes,
+      distanceMeters: commute.distance_meters ?? commute.distanceMeters,
+      lat: profile?.commute_lat,
+      lng: profile?.commute_lng,
+    }]]),
+  ), [commuteByPropertyId, profile?.commute_destination_address, profile?.commute_lat, profile?.commute_lng]);
 
   return (
     <section className="relative mt-4 bg-cream-raised border-2 border-ink rounded-2xl px-5 pb-5 pt-5">
@@ -51,14 +61,16 @@ export default function LifestyleFit({ comparisonId, properties, profile }) {
         <p className="text-sm text-ink">
           Comparing the route by <span className="font-bold">{COMMUTE_MODE_LABEL[mode]}</span> to <span className="font-bold">{destinationLabel}</span>
         </p>
-        <button
-          type="button"
-          aria-expanded={exploring}
-          onClick={() => setExploring((open) => !open)}
-          className="text-xs font-semibold bg-cream-raised border-2 border-ink px-3.5 py-1.5 rounded-full hover:bg-cream"
-        >
-          {exploring ? 'Done exploring' : 'Explore more'}
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            aria-expanded={exploring}
+            onClick={() => setExploring((open) => !open)}
+            className="text-xs font-semibold bg-cream-raised border-2 border-ink px-3.5 py-1.5 rounded-full hover:bg-cream"
+          >
+            {exploring ? 'Done exploring' : 'Explore more'}
+          </button>
+        )}
       </div>
 
       {exploring && (
@@ -104,6 +116,8 @@ export default function LifestyleFit({ comparisonId, properties, profile }) {
         mode={mode}
         destinationType={destinationType}
         maxNearby={maxNearby}
+        initialRoutesByPropertyId={initialRoutesByPropertyId}
+        skipFetch={readOnly}
       />
     </section>
   );

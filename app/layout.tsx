@@ -38,6 +38,12 @@ export default function RootLayout({
             </Link>
             <div className="flex items-center gap-3">
               <Link
+                href="/about"
+                className="hidden sm:inline-block text-center border-2 border-ink text-ink text-sm font-bold px-4 py-2 rounded-full hover:bg-cream-raised transition-colors"
+              >
+                About Us
+              </Link>
+              <Link
                 href="/account"
                 className="hidden sm:inline-block text-center border-2 border-ink text-ink text-sm font-bold px-4 py-2 rounded-full hover:bg-cream-raised transition-colors"
               >

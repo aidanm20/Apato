@@ -41,12 +41,14 @@ export default function CommuteMap({
   mode,
   destinationType,
   maxNearby,
+  initialRoutesByPropertyId = {},
+  skipFetch = false,
 }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const overlaysRef = useRef([]);
-  const [routesByPropertyId, setRoutesByPropertyId] = useState({});
-  const [loading, setLoading] = useState(true);
+  const [routesByPropertyId, setRoutesByPropertyId] = useState(initialRoutesByPropertyId);
+  const [loading, setLoading] = useState(!skipFetch);
   const [error, setError] = useState('');
   const hasWorkDestination = profile?.commute_lat != null && profile?.commute_lng != null;
   const canRequest = destinationType !== 'work' || hasWorkDestination;
@@ -56,6 +58,7 @@ export default function CommuteMap({
   );
 
   useEffect(() => {
+    if (skipFetch) return undefined;
     if (!comparisonId || !destinationType || !canRequest) return;
     let cancelled = false;
     fetch(`/api/comparisons/${comparisonId}/map-routes`, {
@@ -75,7 +78,7 @@ export default function CommuteMap({
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
-  }, [canRequest, comparisonId, mode, destinationType, maxNearby]);
+  }, [canRequest, comparisonId, mode, destinationType, maxNearby, skipFetch]);
 
   useEffect(() => {
     if (!GOOGLE_MAPS_KEY || !containerRef.current || propertiesWithCoordinates.length === 0 || !canRequest) return;

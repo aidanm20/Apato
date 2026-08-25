@@ -18,6 +18,7 @@ import Blob from '@/components/Blob';
 import { HandDrawnUnderline } from '@/components/VisualPrimitives';
 import { furthestStepIndex } from '@/lib/steps';
 import { resultsVersion } from '@/lib/resultsInsights';
+import { resultCardSummary } from '@/lib/resultCardSummary';
 
 function normalizePreviewScores(scores, baseScores) {
   return Object.fromEntries(Object.entries(scores ?? {}).map(([propertyId, score]) => [propertyId, {
@@ -34,57 +35,6 @@ function reliableCommutes(profile, commuteByPropertyId) {
   return Object.fromEntries(Object.entries(commuteByPropertyId ?? {}).filter(([, commute]) => (
     commute.mode === 'transit_google' || commute.provider === 'google_routes'
   )));
-}
-
-function rowSummary(row, propertyId, tradeoff = false) {
-  if (!row) return null;
-  if (tradeoff) {
-    if (row.id === 'monthly_affordability') return 'The trade-off is a higher monthly cost.';
-    if (row.id === 'commute') return 'The trade-off is a longer commute.';
-    if (row.id === 'movein_affordability') return 'The trade-off is a higher move-in cost.';
-    if (row.id === 'space') return 'The trade-off is less space.';
-    if (row.id === 'day_to_day') return 'The trade-off is a weaker vibe.';
-    return `The trade-off is a weaker fit for ${row.label.toLowerCase()}.`;
-  }
-  if (row.id === 'monthly_affordability') return 'This option wins on lower monthly costs.';
-  if (row.id === 'commute') return 'This option wins on a shorter commute.';
-  if (row.id === 'movein_affordability') return 'This option wins on lower move-in costs.';
-  if (row.id === 'space') return 'This option gives you more space.';
-  if (row.id === 'day_to_day') return 'This option fits your vibe better.';
-  return `This option is stronger on ${row.label.toLowerCase()}.`;
-}
-
-function cardSummary(insights, propertyId, properties, costSummaries, commutes) {
-  const decisive = insights?.matchups?.filter((row) => row.status === 'winner' && row.winnerIds.length === 1) ?? [];
-  const strength = decisive
-    .filter((row) => row.winnerIds[0] === propertyId)
-    .sort((left, right) => Math.abs(right.impactsByPropertyId?.[propertyId] ?? 0) - Math.abs(left.impactsByPropertyId?.[propertyId] ?? 0))[0];
-  const relativeTradeoff = decisive
-    .filter((row) => row.winnerIds[0] !== propertyId)
-    .sort((left, right) => (left.impactsByPropertyId?.[propertyId] ?? 0) - (right.impactsByPropertyId?.[propertyId] ?? 0))[0];
-  const uncertainty = insights?.keyUncertainties?.find((item) => item.propertyId === propertyId);
-  let tradeoff = relativeTradeoff ? rowSummary(relativeTradeoff, propertyId, true) : null;
-  if (!tradeoff) {
-    const currentMonthly = Number(costSummaries?.[propertyId]?.monthlyMin);
-    const monthlyValues = properties.map((property) => Number(costSummaries?.[property.id]?.monthlyMin)).filter(Number.isFinite);
-    const cheapest = monthlyValues.length ? Math.min(...monthlyValues) : null;
-    if (Number.isFinite(currentMonthly) && cheapest != null && currentMonthly - cheapest > 25) {
-      tradeoff = currentMonthly - cheapest <= 100
-        ? 'The trade-off is a slightly higher monthly cost.'
-        : 'The trade-off is a higher monthly cost.';
-    }
-  }
-  if (!tradeoff) {
-    const duration = Number(commutes?.[propertyId]?.duration_minutes ?? commutes?.[propertyId]?.durationMinutes);
-    const durations = properties.map((property) => Number(commutes?.[property.id]?.duration_minutes ?? commutes?.[property.id]?.durationMinutes)).filter(Number.isFinite);
-    const shortest = durations.length ? Math.min(...durations) : null;
-    if (Number.isFinite(duration) && shortest != null && duration - shortest > 3) tradeoff = 'The trade-off is a longer commute.';
-  }
-  return {
-    strength: strength ? rowSummary(strength, propertyId) : null,
-    tradeoff,
-    unknown: uncertainty?.label ?? null,
-  };
 }
 
 async function fetchResults(comparisonId) {
@@ -367,7 +317,7 @@ export default function ResultsPage() {
           <div className={`grid grid-cols-1 ${cardGridCols} gap-4`}>
             {data.properties.map((property, originalIndex) => {
               const rank = rankByPropertyId[property.id] ?? null;
-              const summary = cardSummary(insights, property.id, data.properties, activeCostSummary, activeCommute);
+              const summary = resultCardSummary(insights, property.id, data.properties, activeCostSummary, activeCommute);
               return (
                 <div key={property.id} className={`${playReveal ? 'results-card-reveal' : ''} h-full transition-all duration-200`} style={playReveal ? { animationDelay: `${300 + originalIndex * 140}ms` } : undefined}>
                   <PropertyCard property={property} index={originalIndex} costLineItems={activeCosts[property.id]} costSummary={activeCostSummary[property.id]} score={activeScores[property.id]} commute={activeCommute[property.id]} isBestFit={!isSingle && !insights?.isTopTie && !suppressCrowns && rank === 1} rank={suppressCrowns ? null : rank} isTopTie={Boolean(insights?.isTopTie && insights.tieGroup?.includes(property.id))} animateScore={playReveal} revealKey={version} scoreDelay={520 + originalIndex * 140} summaryStrength={summary.strength} summaryTradeoff={summary.tradeoff} summaryUnknown={summary.unknown} onSeeWhy={() => document.getElementById('priority-fit')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />

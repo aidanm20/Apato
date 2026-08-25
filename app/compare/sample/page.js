@@ -1,24 +1,19 @@
+'use client';
+
 import PropertyCard from '@/components/results/PropertyCard';
 import CostComparison from '@/components/results/CostComparison';
 import PriorityFit from '@/components/results/PriorityFit';
+import LifestyleFit from '@/components/results/LifestyleFit';
+import VibeFit from '@/components/results/VibeFit';
 import OpenQuestions from '@/components/results/OpenQuestions';
-import IconBadge from '@/components/IconBadge';
 import RLButton from '@/components/RLButton';
 import Blob from '@/components/Blob';
 import RaeSays from '@/components/RaeSays';
 import { sampleComparison } from '@/lib/sampleComparison';
 import { buildResultsInsights } from '@/lib/resultsInsights';
+import { resultCardSummary } from '@/lib/resultCardSummary';
 
 export default function SampleComparisonPage() {
-  const winner = sampleComparison.properties.reduce(
-    (best, property) => (
-      !best || sampleComparison.scoresByPropertyId[property.id].overall_score
-        > sampleComparison.scoresByPropertyId[best.id].overall_score
-        ? property
-        : best
-    ),
-    null,
-  );
   const insights = buildResultsInsights({
     properties: sampleComparison.properties,
     profile: sampleComparison.profile,
@@ -27,12 +22,8 @@ export default function SampleComparisonPage() {
     costSummaryByPropertyId: sampleComparison.costSummaryByPropertyId,
     commuteByPropertyId: sampleComparison.commuteByPropertyId,
   });
-  const topQuestionsByPropertyId = Object.fromEntries(
-    Object.entries(sampleComparison.questionsByPropertyId).map(([propertyId, questions]) => [
-      propertyId,
-      questions.slice(0, 1),
-    ]),
-  );
+  const rankByPropertyId = Object.fromEntries(insights.ranking.map((item) => [item.propertyId, item.rank]));
+  const take = insights.deterministicTake;
 
   return (
     <main className="relative min-h-screen overflow-hidden">
@@ -45,79 +36,61 @@ export default function SampleComparisonPage() {
           <div className="max-w-2xl">
             <p className="text-sm font-semibold text-ink/60 mb-1">Sample comparison &middot; Boston</p>
             <h1 className="font-display font-extrabold text-3xl mb-2">
-              How these three listings compare
+              See how they compare
             </h1>
             <p className="text-ink/70">
-              Illustrative data for one renter. The fit scores reflect their priorities, not overall property quality.
+              A read-only example using the same result logic as a real shortlist. Scores reflect this renter&rsquo;s priorities, not overall property quality.
             </p>
           </div>
           <RLButton href="/compare/new">Compare my listings</RLButton>
         </header>
 
         <section className="rounded-2xl border-2 border-ink bg-cream-raised p-5 shadow-[var(--shadow-sticker-sm)]">
-          <p className="font-display font-bold mb-3">What matters in this sample</p>
-          <div className="flex flex-wrap gap-2">
-            {sampleComparison.profileSummary.map((item) => (
-              <span key={item} className="rounded-full bg-cream border-2 border-ink/20 px-3 py-1 text-xs font-semibold">
-                {item}
-              </span>
-            ))}
-          </div>
+          <p className="font-display font-bold mb-1">What matters in this sample</p>
+          <p className="text-sm leading-relaxed text-ink/65">
+            A maximum monthly cost of $2,900, a short transit commute to Downtown Crossing, air conditioning, a cat-friendly home, and easy access to parks and caf&eacute;s.
+          </p>
         </section>
 
         <section>
           <p className="mb-2 text-xs font-bold uppercase tracking-[0.14em] text-ink/45">Rae&rsquo;s take</p>
           <RaeSays wide>
-            <strong>{sampleComparison.results_take.headline}</strong>{' '}
-            {sampleComparison.results_take.sentences.map((sentence) => sentence.text).join(' ')}
+            <strong>{take.headline}</strong>{take.sentences?.length ? ` ${take.sentences.map((sentence) => sentence.text).join(' ')}` : ''}
           </RaeSays>
         </section>
 
         <section>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-            {sampleComparison.properties.map((property, index) => (
-              <PropertyCard
-                key={property.id}
-                comparisonId="sample"
-                property={property}
-                index={index}
-                profile={sampleComparison.profile}
-                costLineItems={sampleComparison.costLineItemsByPropertyId[property.id]}
-                costSummary={sampleComparison.costSummaryByPropertyId[property.id]}
-                score={sampleComparison.scoresByPropertyId[property.id]}
-                isBestFit={property.id === winner?.id}
-                rank={insights.ranking.find((item) => item.propertyId === property.id)?.rank}
-                readOnly
-              />
-            ))}
+            {sampleComparison.properties.map((property, index) => {
+              const rank = rankByPropertyId[property.id];
+              const summary = resultCardSummary(
+                insights,
+                property.id,
+                sampleComparison.properties,
+                sampleComparison.costSummaryByPropertyId,
+                sampleComparison.commuteByPropertyId,
+              );
+              return (
+                <PropertyCard
+                  key={property.id}
+                  property={property}
+                  index={index}
+                  costLineItems={sampleComparison.costLineItemsByPropertyId[property.id]}
+                  costSummary={sampleComparison.costSummaryByPropertyId[property.id]}
+                  score={sampleComparison.scoresByPropertyId[property.id]}
+                  commute={sampleComparison.commuteByPropertyId[property.id]}
+                  isBestFit={!insights.isTopTie && rank === 1}
+                  isTopTie={Boolean(insights.isTopTie && insights.tieGroup.includes(property.id))}
+                  rank={rank}
+                  summaryStrength={summary.strength}
+                  summaryTradeoff={summary.tradeoff}
+                  summaryUnknown={summary.unknown}
+                  onSeeWhy={() => document.getElementById('priority-fit')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                />
+              );
+            })}
           </div>
         </section>
-
-        {winner && (
-          <section className="bg-cream-raised border-2 border-ink rounded-2xl p-5">
-            <div className="flex items-center gap-2.5 mb-4">
-              <IconBadge icon="match" color="signal" size={30} />
-              <h2 className="font-display font-bold text-lg">Why {winner.label} leads</h2>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wide text-ink/50 mb-1">Best commute</p>
-                <p className="font-display font-bold text-lg">11 min</p>
-                <p className="text-sm text-ink/60">to Downtown Crossing</p>
-              </div>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wide text-ink/50 mb-1">Fits the budget</p>
-                <p className="font-display font-bold text-lg">{winner.monthlyEstimateRange}/mo</p>
-                <p className="text-sm text-ink/60">including estimated utilities</p>
-              </div>
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wide text-ink/50 mb-1">Main tradeoff</p>
-                <p className="font-display font-bold text-lg">290 sq ft</p>
-                <p className="text-sm text-ink/60">the smallest option</p>
-              </div>
-            </div>
-          </section>
-        )}
 
         <PriorityFit
           properties={sampleComparison.properties}
@@ -132,10 +105,25 @@ export default function SampleComparisonPage() {
           readOnly
         />
 
+        <LifestyleFit
+          comparisonId="sample"
+          properties={sampleComparison.properties}
+          profile={sampleComparison.profile}
+          commuteByPropertyId={sampleComparison.commuteByPropertyId}
+          readOnly
+        />
+
+        <VibeFit
+          properties={sampleComparison.properties}
+          profile={sampleComparison.profile}
+          amenitiesByPropertyId={sampleComparison.amenitiesByPropertyId}
+          scoresByPropertyId={sampleComparison.scoresByPropertyId}
+        />
+
         <OpenQuestions
           properties={sampleComparison.properties}
           profile={sampleComparison.profile}
-          questionsByPropertyId={topQuestionsByPropertyId}
+          questionsByPropertyId={sampleComparison.questionsByPropertyId}
           insights={insights}
           readOnly
         />

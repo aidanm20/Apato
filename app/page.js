@@ -3,10 +3,12 @@ import RaeSays from '@/components/RaeSays';
 import RLButton from '@/components/RLButton';
 import Blob from '@/components/Blob';
 import IconBadge from '@/components/IconBadge';
-import ComparisonCard from '@/components/ComparisonCard';
+import PropertyCard from '@/components/results/PropertyCard';
 import NewsletterSignup from '@/components/NewsletterSignup';
 import { HandDrawnUnderline } from '@/components/VisualPrimitives';
 import { sampleComparison } from '@/lib/sampleComparison';
+import { buildResultsInsights } from '@/lib/resultsInsights';
+import { resultCardSummary } from '@/lib/resultCardSummary';
 
 const HOW_IT_WORKS = [
   { n: 1, icon: 'home', color: 'zest', label: 'Add your listings', body: 'Drop in a few places you’re considering.' },
@@ -15,10 +17,16 @@ const HOW_IT_WORKS = [
   { n: 4, icon: 'transit', color: 'signal', label: 'See how they compare', body: 'Cost, commute, tradeoffs, and overall fit.' },
 ];
 
-const winner = sampleComparison.properties.reduce(
-  (best, p) => (!best || p.priorityFit > best.priorityFit ? p : best),
-  null,
-);
+const sampleInsights = buildResultsInsights({
+  properties: sampleComparison.properties,
+  profile: sampleComparison.profile,
+  scoresByPropertyId: sampleComparison.scoresByPropertyId,
+  costLineItemsByPropertyId: sampleComparison.costLineItemsByPropertyId,
+  costSummaryByPropertyId: sampleComparison.costSummaryByPropertyId,
+  commuteByPropertyId: sampleComparison.commuteByPropertyId,
+});
+const rankByPropertyId = Object.fromEntries(sampleInsights.ranking.map((item) => [item.propertyId, item.rank]));
+const winner = sampleComparison.properties.find((property) => property.id === sampleInsights.ranking[0]?.propertyId) ?? null;
 
 export default function Home() {
   return (
@@ -66,7 +74,7 @@ export default function Home() {
       </section>
 
       {/* How it works */}
-      <section className="relative px-6 py-20 overflow-hidden">
+      <section id="how-it-works" className="relative scroll-mt-24 px-6 py-20 overflow-hidden">
         <Blob top="12%" left="10%" color="zest" size={300} opacity={0.55} />
         <Blob top="85%" left="92%" color="coral" size={180} shape={1} opacity={0.28} />
         <h2 className="relative font-display font-extrabold text-2xl md:text-3xl text-center mb-12">
@@ -113,14 +121,34 @@ export default function Home() {
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-              {sampleComparison.properties.map((property, index) => (
-                <ComparisonCard
-                  key={property.id}
-                  property={property}
-                  index={index}
-                  highlight={property.id === winner.id}
-                />
-              ))}
+              {sampleComparison.properties.map((property, index) => {
+                const rank = rankByPropertyId[property.id];
+                const summary = resultCardSummary(
+                  sampleInsights,
+                  property.id,
+                  sampleComparison.properties,
+                  sampleComparison.costSummaryByPropertyId,
+                  sampleComparison.commuteByPropertyId,
+                );
+                return (
+                  <PropertyCard
+                    key={property.id}
+                    property={property}
+                    index={index}
+                    costLineItems={sampleComparison.costLineItemsByPropertyId[property.id]}
+                    costSummary={sampleComparison.costSummaryByPropertyId[property.id]}
+                    score={sampleComparison.scoresByPropertyId[property.id]}
+                    commute={sampleComparison.commuteByPropertyId[property.id]}
+                    isBestFit={!sampleInsights.isTopTie && rank === 1}
+                    isTopTie={Boolean(sampleInsights.isTopTie && sampleInsights.tieGroup.includes(property.id))}
+                    rank={rank}
+                    summaryStrength={summary.strength}
+                    summaryTradeoff={summary.tradeoff}
+                    summaryUnknown={summary.unknown}
+                    readOnly
+                  />
+                );
+              })}
             </div>
 
             <div className="text-center mt-6">
@@ -145,11 +173,13 @@ export default function Home() {
       </section>
 
       {/* Newsletter signup */}
-      <section className="px-6 py-16 border-t-2 border-ink">
+      <section id="newsletter" className="scroll-mt-24 px-6 py-16 border-t-2 border-ink">
         <div className="max-w-xl mx-auto text-center flex flex-col items-center">
-          <h2 className="font-display font-extrabold text-xl md:text-2xl mb-2">Stay in the loop</h2>
+         <h2 className="font-display font-extrabold text-xl md:text-2xl mb-2">Help shape Apato</h2>
+          <p className="text-ink/70 mb-1 text-sm md:text-base">
+            We&rsquo;re building Apato with young renters. </p>
           <p className="text-ink/70 mb-6 text-sm md:text-base">
-            Join our newsletter to receive occasional updates!
+          Follow along, try new features, and help shape what we build.
           </p>
           <NewsletterSignup />
         </div>
@@ -168,7 +198,7 @@ function ChatDemo({ winner }) {
           What matters most to you in a home?
         </div>
         <div className="self-end max-w-[85%] bg-iris text-white text-sm rounded-2xl rounded-br-sm border-2 border-ink px-4 py-2.5 opacity-0 animate-[fade-in_0.5s_ease-out_0.5s_forwards]">
-          Short commute, and honestly I don&rsquo;t want a walk-up this time.
+          Short commute, and honestly I don&rsquo;t want a walk-up.
         </div>
       </div>
 
