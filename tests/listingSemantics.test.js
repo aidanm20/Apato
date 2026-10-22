@@ -6,6 +6,7 @@ import {
   formatLeftoverFieldsForAdditionalInfo,
   mergeAdditionalInfo,
   ADDITIONAL_INFO_AUTO_MARKER,
+  sanitizeListingFields,
 } from '@/lib/listingSemantics';
 
 const listingText = `
@@ -161,5 +162,122 @@ describe('additional info fallback net', () => {
     const existing = `My own note.\n\n${ADDITIONAL_INFO_AUTO_MARKER}\n- Broker fee: $500`;
 
     expect(mergeAdditionalInfo(existing, [])).toBe(existing);
+  });
+});
+
+describe('sanitizeListingFields', () => {
+  it('coerces Claude-style strings to the column types', () => {
+    const { values, rejected } = sanitizeListingFields({
+      deposit_amount: '$2,500',
+      broker_fee: 'No fee',
+      application_fee: '$50',
+      lease_term_months: '12',
+      rent_is_estimate: 'false',
+      available_date: '2026-09-01',
+      pet_policy: 'Cats allowed',
+      laundry: 'in_unit',
+    });
+
+    expect(values).toEqual({
+      deposit_amount: 2500,
+      broker_fee: 0,
+      application_fee: 50,
+      lease_term_months: 12,
+      rent_is_estimate: false,
+      available_date: '2026-09-01',
+      pet_policy: 'Cats allowed',
+      laundry: 'in_unit',
+    });
+    expect(rejected).toEqual([]);
+  });
+
+  it('drops unreadable values and reports them as notes instead of breaking the save', () => {
+    const { values, rejected } = sanitizeListingFields({
+      available_date: 'Now',
+      deposit_amount: 'call for details',
+      utilities_included: 'heat included',
+      rent: 2400,
+    });
+
+    expect(values).toEqual({ rent: 2400 });
+    expect(rejected).toEqual([
+      'available date (as stated in listing): Now',
+      'deposit amount (as stated in listing): call for details',
+      'utilities included (as stated in listing): heat included',
+    ]);
+  });
+
+  it('leaves null values alone', () => {
+    expect(sanitizeListingFields({ rent: null, available_date: undefined }).values)
+      .toEqual({ rent: null, available_date: undefined });
+  });
+});
+
+describe('structured values win over prose', () => {
+  it('keeps a structured value when the prose has a different one', () => {
+    const result = reconcileListingExtraction({
+      mapped: { lease_term_months: 12, broker_fee: null },
+      prose: { lease_term_months: 6, broker_fee: 1500 },
+      text: '',
+    });
+
+    expect(result.lease_term_months).toBe(12);
+    expect(result.broker_fee).toBe(1500);
+  });
+
+  it('replaces a placeholder pet policy with a specific prose one', () => {
+    const result = reconcileListingExtraction({
+      mapped: { pet_policy: 'Allowed (details not specified)' },
+      prose: { pet_policy: 'Cats only' },
+      text: '',
+    });
+
+    expect(result.pet_policy).toBe('Cats only');
+  });
+});
+
+describe('rent estimate wording', () => {
+  it('ignores fee ranges and parking prices that are not the rent', () => {
+    const result = reconcileListingExtraction({
+      mapped: { rent: 2400, rent_is_estimate: false },
+      text: 'Pet fee $100 - $200. Parking $150/mo.',
+    });
+
+    expect(result.rent_is_estimate).toBe(false);
+  });
+
+  it('still flags "starting at" on the rent itself', () => {
+    const result = reconcileListingExtraction({
+      mapped: { rent: 2400, rent_is_estimate: false },
+      text: 'Units starting at $2,400. Parking $150/mo.',
+    });
+
+    expect(result.rent_is_estimate).toBe(true);
+  });
+
+  it('flags a range that contains the rent', () => {
+    const result = reconcileListingExtraction({
+      mapped: { rent: 2400 },
+      text: '$2,400 - $2,900 depending on floor',
+    });
+
+    expect(result.rent_is_estimate).toBe(true);
+  });
+});
+
+describe('utility wording', () => {
+  it('does not read appliances as utilities', () => {
+    const result = extractListingSemantics('Electric stove included. Gas range included.');
+    expect(result.utilities_included).toEqual({});
+  });
+
+  it('does not mark water included when only hot water is', () => {
+    const result = extractListingSemantics('Heat and hot water included.');
+    expect(result.utilities_included).toEqual({ heat: true, hot_water: true });
+  });
+
+  it('still reads real utility mentions', () => {
+    const result = extractListingSemantics('Water and electricity included.');
+    expect(result.utilities_included).toEqual({ water: true, electricity: true });
   });
 });

@@ -44,6 +44,13 @@ function toNumberOrNull(v) {
 
 export default function PropertyEditor({ property, index = 0, onSave, onDelete }) {
   const [form, setForm] = useState(() => toFormState(property));
+  // The form copies `property` once; if the listing is updated from outside
+  // (a save round-trip, or any later re-scrape), re-sync to the new data.
+  const [syncedVersion, setSyncedVersion] = useState(property.updated_at);
+  if (property.updated_at !== syncedVersion) {
+    setSyncedVersion(property.updated_at);
+    setForm(toFormState(property));
+  }
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   // Confirmed properties collapse to a summary, matching the results
@@ -60,6 +67,11 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
   const isExpanded = !property.user_confirmed || expanded;
 
   const isMissing = (field) => property.missing_fields?.includes(field);
+  // Scraped/photo listings that came back without a value say so in the
+  // empty box instead of looking like nobody checked. Manual entries keep
+  // their normal placeholders since nothing was searched for.
+  const placeholderFor = (field, fallback) =>
+    property.source !== 'manual' && isMissing(field) ? 'Could not be found' : fallback;
 
   function update(field, value) {
     setForm((f) => ({ ...f, [field]: value }));
@@ -251,12 +263,14 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
                 )}
               </span>
               <input className={inputClass(isMissing('address'))} value={form.address}
+                placeholder={placeholderFor('address')}
                 onChange={(e) => update('address', e.target.value)} />
             </label>
 
             <label>
               <span className="block text-xs text-ink/60 mb-0.5">Rent ($/mo)</span>
               <input className={inputClass(isMissing('rent'))} type="number" value={form.rent}
+                placeholder={placeholderFor('rent')}
                 onChange={(e) => update('rent', e.target.value)} />
             </label>
             <label className="flex items-end gap-1.5 pb-1.5 text-xs text-ink/70">
@@ -299,11 +313,13 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
             <label>
               <span className="block text-xs text-ink/60 mb-0.5">Beds</span>
               <input className={inputClass(isMissing('beds'))} type="number" value={form.beds}
+                placeholder={placeholderFor('beds')}
                 onChange={(e) => update('beds', e.target.value)} />
             </label>
             <label>
               <span className="block text-xs text-ink/60 mb-0.5">Baths</span>
               <input className={inputClass(isMissing('baths'))} type="number" value={form.baths}
+                placeholder={placeholderFor('baths')}
                 onChange={(e) => update('baths', e.target.value)} />
             </label>
           </div>
@@ -338,24 +354,25 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
               <label>
                 <span className="block text-xs text-ink/60 mb-0.5">Sq ft</span>
                 <input className={inputClass(isMissing('sqft'))} type="number" value={form.sqft}
+                  placeholder={placeholderFor('sqft')}
                   onChange={(e) => update('sqft', e.target.value)} />
               </label>
               <label>
                 <span className="block text-xs text-ink/60 mb-0.5">Property type</span>
                 <input className={inputClass(isMissing('property_type'))} value={form.property_type}
-                  onChange={(e) => update('property_type', e.target.value)} placeholder="e.g. studio, 1BR" />
+                  onChange={(e) => update('property_type', e.target.value)} placeholder={placeholderFor('property_type', 'e.g. studio, 1BR')} />
               </label>
 
               <label className="col-span-2">
                 <span className="block text-xs text-ink/60 mb-0.5">Pet policy</span>
                 <input className={inputClass(isMissing('pet_policy'))} value={form.pet_policy}
-                  onChange={(e) => update('pet_policy', e.target.value)} placeholder="Not specified" />
+                  onChange={(e) => update('pet_policy', e.target.value)} placeholder={placeholderFor('pet_policy', 'Not specified')} />
               </label>
 
               <label className="col-span-2">
                 <span className="block text-xs text-ink/60 mb-0.5">Parking</span>
                 <input className={inputClass(isMissing('parking_info'))} value={form.parking_info}
-                  onChange={(e) => update('parking_info', e.target.value)} placeholder="Not specified" />
+                  onChange={(e) => update('parking_info', e.target.value)} placeholder={placeholderFor('parking_info', 'Not specified')} />
               </label>
 
               <label>
@@ -382,6 +399,7 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
               <label>
                 <span className="block text-xs text-ink/60 mb-0.5">Security deposit</span>
                 <input className={inputClass(isMissing('deposit_amount'))} type="number" value={form.deposit_amount}
+                  placeholder={placeholderFor('deposit_amount')}
                   onChange={(e) => updateDepositAmount(e.target.value)} />
                 {form.deposit_rule?.type === 'months_of_rent' && (
                   <span className="block mt-1 text-xs text-ink/55">
@@ -392,6 +410,7 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
               <label>
                 <span className="block text-xs text-ink/60 mb-0.5">Lease term (months)</span>
                 <input className={inputClass(isMissing('lease_term_months'))} type="number" value={form.lease_term_months}
+                  placeholder={placeholderFor('lease_term_months')}
                   onChange={(e) => update('lease_term_months', e.target.value)} />
               </label>
               {property.listing_updated_at && (

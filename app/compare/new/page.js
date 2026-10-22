@@ -157,9 +157,19 @@ function ImportFlow({ mode, existingId }) {
         .then((r) => r.json())
         .then((data) => {
           if (data.error) throw new Error(data.error);
+          // A link/photo row whose scrape or extraction never succeeded has no
+          // raw_extracted and was never shown to the user (AddPropertyForm
+          // only calls onAdded after it's filled). Older failed attempts left
+          // these behind; they'd otherwise appear as blank listings that block
+          // Continue and use up a listing slot, so clean them up here.
+          const all = data.properties ?? [];
+          const isAbandonedDraft = (p) => ['link', 'photo'].includes(p.source) && !p.user_confirmed && p.raw_extracted == null;
+          for (const p of all.filter(isAbandonedDraft)) {
+            fetch(`/api/comparisons/${data.comparison.id}/properties/${p.id}`, { method: 'DELETE' }).catch(() => {});
+          }
           setComparisonId(data.comparison.id);
           setComparisonStatus(data.comparison.status);
-          setProperties(data.properties ?? []);
+          setProperties(all.filter((p) => !isAbandonedDraft(p)));
           setAddFormOpen(data.comparison.status !== 'generated');
         })
         .catch((err) => setInitError(err.message));

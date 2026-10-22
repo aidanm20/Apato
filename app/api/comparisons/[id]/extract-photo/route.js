@@ -9,6 +9,7 @@ import {
   stripUnsupportedOptionalListingFields,
   formatLeftoverFieldsForAdditionalInfo,
   mergeAdditionalInfo,
+  sanitizeListingFields,
 } from '@/lib/listingSemantics';
 
 const TYPED_FIELDS = [
@@ -84,7 +85,10 @@ export async function POST(request, { params }) {
     return Response.json({ error: `Extraction failed: ${err.message}` }, { status: 502 });
   }
 
-  const resolved = reconcileListingExtraction({ mapped: extracted, prose: extracted, text: '' });
+  // Coerce Claude's reply to the column types first ("$2,500" -> 2500) so one
+  // unreadable value can't make Postgres reject the whole update.
+  const { values: cleaned, rejected: rejectedExtracted } = sanitizeListingFields(extracted);
+  const resolved = reconcileListingExtraction({ mapped: cleaned, prose: cleaned, text: '' });
   const imageUrls = images.map((img) => `data:${img.mediaType};base64,${img.data}`);
   const updates = {
     raw_extracted: extracted,
@@ -92,17 +96,24 @@ export async function POST(request, { params }) {
     scraped_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   };
+  const typedValues = {};
   for (const field of TYPED_FIELDS) {
     if (field === 'image_urls') continue; // set above from the uploads themselves
-    if (resolved[field] !== undefined) updates[field] = resolved[field];
+    if (resolved[field] !== undefined) typedValues[field] = resolved[field];
   }
+  const { values: safeTypedValues, rejected: rejectedResolved } = sanitizeListingFields(typedValues);
+  Object.assign(updates, safeTypedValues);
   updates.missing_fields = missingListingFields(TYPED_FIELDS, updates);
 
   // Fields that lost their manual edit box in PropertyEditor (broker fee,
   // application fee, utilities) still populate their normal columns above —
   // this just also mirrors them into additional_info, plus anything else
   // Claude extracted that maps to no known field at all.
-  const leftoverLines = formatLeftoverFieldsForAdditionalInfo({ resolved, proseRaw: extracted });
+  const leftoverLines = [
+    ...formatLeftoverFieldsForAdditionalInfo({ resolved, proseRaw: cleaned }),
+    ...rejectedExtracted,
+    ...rejectedResolved,
+  ];
   if (leftoverLines.length > 0) {
     const { data: existingRow } = await supabase
       .from('comparison_properties')

@@ -9,6 +9,7 @@ import {
   stripUnsupportedOptionalListingFields,
   formatLeftoverFieldsForAdditionalInfo,
   mergeAdditionalInfo,
+  sanitizeListingFields,
 } from '@/lib/listingSemantics';
 
 const TYPED_FIELDS = [
@@ -54,7 +55,7 @@ export async function POST(request, { params }) {
     return Response.json({ error: 'Not found' }, { status: 404 });
   }
 
-  const { propertyId, sourceUrl, rawText } = await request.json();
+  const { propertyId, sourceUrl, rawText, nickname } = await request.json();
   if (!propertyId) {
     return Response.json({ error: 'propertyId is required.' }, { status: 400 });
   }
@@ -80,22 +81,33 @@ export async function POST(request, { params }) {
     return Response.json({ error: `Extraction failed: ${lastErr.message}` }, { status: 502 });
   }
 
-  const resolved = reconcileListingExtraction({ mapped: extracted, prose: extracted, text: rawText });
+  // Coerce Claude's reply to the column types first ("$2,500" -> 2500) so one
+  // unreadable value can't make Postgres reject the whole update.
+  const { values: cleaned, rejected: rejectedExtracted } = sanitizeListingFields(extracted);
+  const resolved = reconcileListingExtraction({ mapped: cleaned, prose: cleaned, text: rawText });
   const updates = {
     raw_extracted: extracted,
     scraped_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   };
+  if (typeof nickname === 'string' && nickname.trim()) updates.nickname = nickname.trim();
+  const typedValues = {};
   for (const field of TYPED_FIELDS) {
-    if (resolved[field] !== undefined) updates[field] = resolved[field];
+    if (resolved[field] !== undefined) typedValues[field] = resolved[field];
   }
-  updates.missing_fields = missingListingFields(TYPED_FIELDS, resolved);
+  const { values: safeTypedValues, rejected: rejectedResolved } = sanitizeListingFields(typedValues);
+  Object.assign(updates, safeTypedValues);
+  updates.missing_fields = missingListingFields(TYPED_FIELDS, updates);
 
   // Fields that lost their manual edit box in PropertyEditor (broker fee,
   // application fee, utilities) still populate their normal columns above —
   // this just also mirrors them into additional_info, plus anything else
   // Claude extracted that maps to no known field at all.
-  const leftoverLines = formatLeftoverFieldsForAdditionalInfo({ resolved, proseRaw: extracted });
+  const leftoverLines = [
+    ...formatLeftoverFieldsForAdditionalInfo({ resolved, proseRaw: cleaned }),
+    ...rejectedExtracted,
+    ...rejectedResolved,
+  ];
   if (leftoverLines.length > 0) {
     const { data: existingRow } = await supabase
       .from('comparison_properties')

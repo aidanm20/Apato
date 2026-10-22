@@ -32,7 +32,7 @@ export default function SignupPage() {
 
     setBusy(true);
     setError('');
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
@@ -40,6 +40,17 @@ export default function SignupPage() {
     setBusy(false);
     if (error) {
       setError(error.message);
+      return;
+    }
+    // Supabase returns a fake success with no identities (and sends no email)
+    // when the address is already registered, to avoid leaking which emails exist.
+    if (data.user && data.user.identities?.length === 0) {
+      setError('An account with this email already exists. Try logging in or resetting your password.');
+      return;
+    }
+    // Email confirmation is disabled in the project: the user is signed in already.
+    if (data.session) {
+      window.location.href = '/account';
       return;
     }
     setSent(true);
