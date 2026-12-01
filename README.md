@@ -1,4 +1,4 @@
-**[Live demo](https://apatotest.vercel.app/)**
+### [Live demo](https://apatotest.vercel.app/)###
 Apato is an apartment comparison tool. Sites like Zillow make it easy to *find* apartments, but it's hard to weigh everything that goes into choosing one. Apato compares your comparisons on:
 
 - **Real monthly cost**: rent, utilities, insurance, and fees, plus move-in costs
