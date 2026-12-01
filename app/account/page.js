@@ -58,9 +58,9 @@ function ComparisonCard({ comparison, isMostRecent, onDelete, deleting }) {
   return (
     <article className={`rounded-2xl border-2 border-ink bg-cream-raised p-4 ${isMostRecent ? 'shadow-[var(--shadow-sticker)]' : ''}`}>
       <header className="mb-4">
-        {isMostRecent && <p className="mb-0.5 text-xs font-bold uppercase tracking-wide text-ink/50">Current Shortlist</p>}
+        {isMostRecent && <p className="mb-0.5 text-xs font-bold uppercase tracking-wide text-ink/50">Current Comparison</p>}
         <div className="flex items-center justify-between gap-3">
-          <h2 className="min-w-0 font-display font-bold">{comparison.name ?? `Shortlist started ${new Date(comparison.created_at).toLocaleDateString()}`}</h2>
+          <h2 className="min-w-0 font-display font-bold">{comparison.name ?? `Comparison started ${new Date(comparison.created_at).toLocaleDateString()}`}</h2>
           <span className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-bold">
             {COMPARISON_STATUS_LABEL[comparison.status] ?? comparison.status}
           </span>
@@ -124,14 +124,14 @@ export default function AccountPage() {
   }, []);
 
   async function deleteComparison(comparison) {
-    const label = comparison.name ?? `the shortlist from ${new Date(comparison.created_at).toLocaleDateString()}`;
+    const label = comparison.name ?? `the comparison from ${new Date(comparison.created_at).toLocaleDateString()}`;
     if (!window.confirm(`Delete ${label}? This cannot be undone.`)) return;
     setDeletingId(comparison.id);
     setError('');
     try {
       const response = await fetch(`/api/comparisons/${comparison.id}`, { method: 'DELETE' });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Could not delete this shortlist.');
+      if (!response.ok) throw new Error(result.error || 'Could not delete this comparison.');
       setComparisons((current) => current.filter((item) => item.id !== comparison.id));
     } catch (requestError) {
       setError(requestError.message);
@@ -149,13 +149,13 @@ export default function AccountPage() {
 
       <div className="relative mx-auto max-w-3xl px-6 py-10">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <h1 className="font-display text-2xl font-extrabold">My <HandDrawnUnderline variant={2}>Shortlists</HandDrawnUnderline></h1>
-          <RLButton href="/compare/new">Start a New Shortlist</RLButton>
+          <h1 className="font-display text-2xl font-extrabold">My <HandDrawnUnderline variant={2}>Comparisons</HandDrawnUnderline></h1>
+          <RLButton href="/compare/new">Start a New Comparison</RLButton>
         </div>
 
         {error && <p role="alert" className="mb-4 text-sm font-semibold text-coral">{error}</p>}
         {comparisons === null && !error && <p className="text-ink/60">Loading...</p>}
-        {comparisons?.length === 0 && <p className="text-ink/60">You haven&rsquo;t started a Shortlist yet. <Link href="/compare/new" className="font-semibold text-signal underline">Start one now</Link>.</p>}
+        {comparisons?.length === 0 && <p className="text-ink/60">You haven&rsquo;t started a Comparison yet. <Link href="/compare/new" className="font-semibold text-signal underline">Start one now</Link>.</p>}
 
         <div className="space-y-4">
           {comparisons?.map((comparison, index) => (

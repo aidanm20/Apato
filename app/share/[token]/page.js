@@ -47,7 +47,7 @@ function SharedFeedback({ token, data, onAdded }) {
   return (
     <section className="relative mt-4 rounded-2xl border-2 border-ink bg-cream-raised p-5">
       <h2 className="font-display text-xl font-bold">Add your thoughts</h2>
-      <p className="mt-1 text-sm text-ink/60">Answer something you know or leave a note. Your feedback is saved separately and won&rsquo;t change the shortlist&rsquo;s priorities or scores.</p>
+      <p className="mt-1 text-sm text-ink/60">Answer something you know or leave a note. Your feedback is saved separately and won&rsquo;t change the comparison&rsquo;s priorities or scores.</p>
 
       <form onSubmit={submit} className="mt-5 grid gap-3 rounded-2xl border-2 border-ink/15 bg-white p-4 sm:grid-cols-2">
         <label className="text-sm font-bold">Your name <span className="font-normal text-ink/45">Optional</span>
@@ -55,7 +55,7 @@ function SharedFeedback({ token, data, onAdded }) {
         </label>
         <label className="text-sm font-bold">Listing <span className="font-normal text-ink/45">Optional</span>
           <select value={propertyId} onChange={(event) => { setPropertyId(event.target.value); setQuestionId(''); }} className="mt-1.5 w-full rounded-xl border-2 border-ink bg-white px-3 py-2 font-normal focus:border-signal focus:outline-none">
-            <option value="">Overall shortlist</option>
+            <option value="">Overall comparison</option>
             {data.properties.map((property) => <option key={property.id} value={property.id}>{propertyLabel(property, 'Listing')}</option>)}
           </select>
         </label>
@@ -126,7 +126,7 @@ export default function SharedResultsPage() {
       <Blob top="88%" left="7%" color="zest" size={250} opacity={0.32} />
       <div className="relative mx-auto max-w-6xl">
         <header className="mb-8 text-center">
-          <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-ink/45">Shared shortlist · Read only</p>
+          <p className="text-xs font-extrabold uppercase tracking-[0.14em] text-ink/45">Shared comparison · Read only</p>
           <h1 className="mt-2 font-display text-3xl font-extrabold">{data.comparison.name || (isSingle ? 'Shared listing results' : 'Shared comparison results')}</h1>
           <p className="mt-2 text-sm text-ink/60">You can review the result and leave feedback, but you can&rsquo;t change priorities.</p>
         </header>

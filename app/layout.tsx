@@ -47,7 +47,7 @@ export default function RootLayout({
                 href="/account"
                 className="hidden sm:inline-block text-center border-2 border-ink text-ink text-sm font-bold px-4 py-2 rounded-full hover:bg-cream-raised transition-colors"
               >
-                My Shortlists
+                My Comparisons
               </Link>
               <AuthWidget />
             </div>

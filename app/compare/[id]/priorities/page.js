@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import StepNav from '@/components/StepNav';
 import ProgressBar from '@/components/ProgressBar';
@@ -368,10 +368,42 @@ function ImportanceControl({ value, onChange, label }) {
   );
 }
 
-function NumberField({ label, value, onChange, required = false, hint }) {
+// A small circled "i" that explains a term. Opens on hover, keyboard focus, or
+// tap (a tap focuses the button), and closes on leave, blur, or Escape.
+function InfoTip({ text }) {
+  const [open, setOpen] = useState(false);
+  const tipId = useId();
+  return (
+    <span className="relative ml-1.5 inline-block align-middle" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+      <button
+        type="button"
+        aria-label="More info"
+        aria-describedby={open ? tipId : undefined}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(event) => { if (event.key === 'Escape') setOpen(false); }}
+        onClick={(event) => event.preventDefault()}
+        className="grid h-4 w-4 place-items-center rounded-full border-[1.5px] border-ink/50 text-[10px] font-bold italic leading-none text-ink/60 hover:border-ink hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-signal"
+      >
+        i
+      </button>
+      {open && (
+        <span
+          role="tooltip"
+          id={tipId}
+          className="absolute left-0 top-full z-20 mt-1.5 w-64 rounded-xl border-2 border-ink bg-white px-3 py-2 text-left text-xs font-normal leading-snug text-ink shadow-[var(--shadow-sticker-sm)]"
+        >
+          {text}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function NumberField({ label, value, onChange, required = false, hint, info }) {
   return (
     <label className="block text-left">
-      <span className="mb-1.5 block text-sm font-bold">{label}{required ? ' *' : ''}</span>
+      <span className="mb-1.5 block text-sm font-bold">{label}{required ? ' *' : ''}{info && <InfoTip text={info} />}</span>
       <div className="flex items-center rounded-xl border-2 border-ink bg-white px-3.5 py-2.5 focus-within:border-signal">
         <span className="text-ink/40">$</span>
         <input type="number" min="0" value={value ?? ''} onChange={(event) => onChange(event.target.value === '' ? null : Number(event.target.value))} className="min-w-0 flex-1 bg-transparent px-1 font-bold focus:outline-none" />
@@ -418,7 +450,16 @@ function PreferenceRows({ options, ratings, buckets, onChange }) {
       {options.map((option) => (
         <div key={option.label} className="grid gap-2 rounded-xl border-2 border-ink/15 bg-white p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
           <p className="flex items-center gap-2 font-semibold"><DayChoiceIcon id={option.icon} /> <span>{option.label}</span></p>
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
+            {/* No rating is the same thing as "don't care", so this just makes that choice visible. */}
+            <button
+              type="button"
+              aria-pressed={!ratings[option.label]}
+              onClick={() => onChange(option.label, null)}
+              className={`rounded-full border-2 px-2.5 py-1 text-[11px] font-bold ${!ratings[option.label] ? 'border-ink bg-cream text-ink' : 'border-ink/30 bg-white text-ink/45 hover:border-ink hover:text-ink/70'}`}
+            >
+              Don&rsquo;t care
+            </button>
             {buckets.map((bucket) => (
               <button key={bucket.id} type="button" aria-pressed={ratings[option.label] === bucket.id} onClick={() => onChange(option.label, ratings[option.label] === bucket.id ? null : bucket.id)} className={`rounded-full border-2 border-ink px-2.5 py-1 text-[11px] font-bold ${ratings[option.label] === bucket.id ? bucket.active : 'bg-white text-ink/55'}`}>
                 {bucket.label}
@@ -770,9 +811,8 @@ export default function PrioritiesPage() {
           <section className="mx-auto flex min-h-[62vh] max-w-xl flex-col items-center justify-center text-center">
             <Rae size={132} expression="happy" className="mb-3" />
             <div className="w-full rounded-2xl border-2 border-ink bg-white px-5 py-4 text-left shadow-[var(--shadow-sticker-sm)]">
-              <p className="text-base font-semibold leading-relaxed">Before I compare these places, I need to know what actually matters to you. Most questions are quick. If the answer is &ldquo;it depends,&rdquo; or the form misses something important, you&rsquo;ll find me in the bottom-right.</p>
+              <p className="text-base font-semibold leading-relaxed">Let me know what matters to you!</p>
             </div>
-            <p className="mt-5 text-sm font-semibold text-ink/55">Forms have limits. Fortunately, I have a chat bubble.</p>
             <RLButton size="lg" className="mt-6" onClick={() => { sessionStorage.setItem(`Apato:priorities-intro:${id}`, 'seen'); setScreen('section'); }}>Let&rsquo;s get into it</RLButton>
           </section>
         ) : screen === 'review' ? (
@@ -894,14 +934,20 @@ export default function PrioritiesPage() {
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="sm:col-span-2"><MaximumBudgetSlider value={answers.budget.maximum ?? answers.budget.amount} onChange={(maximum) => updateAnswer('budget', { maximum, amount: maximum })} /></div>
                     <NumberField label="Comfortable monthly cost" value={answers.budget.comfortable} onChange={(comfortable) => updateAnswer('budget', { comfortable })} hint="Optional · Where the monthly cost still feels easy." />
-                    <NumberField label="Move-in cash" value={answers.budget.moveIn} onChange={(moveIn) => updateAnswer('budget', { moveIn })} hint="Optional · Leave blank if you do not know yet." />
+                    <NumberField
+                      label="Max up front cost"
+                      value={answers.budget.moveIn}
+                      onChange={(moveIn) => updateAnswer('budget', { moveIn })}
+                      hint="Optional · Leave blank if you're not sure yet."
+                      info="The most you can pay before you get the keys, on top of your monthly rent. This includes the first month's rent, security deposit, broker fee, application and credit-check fees, and any other one-time fees."
+                    />
                   </div>
                   {answers.budget.comfortable && answers.budget.maximum && answers.budget.comfortable > answers.budget.maximum && <p className="text-sm font-semibold text-coral">Comfortable cost cannot be above your maximum.</p>}
                   <div>
                     <ImportanceControl label="How much should monthly cost drive the decision?" value={answers.budget.importance} onChange={(importance) => updateAnswer('budget', { importance })} />
                   </div>
                   <div>
-                    <ImportanceControl label="How much should move-in cash drive the decision?" value={answers.budget.moveInImportance} onChange={(moveInImportance) => updateAnswer('budget', { moveInImportance })} />
+                    <ImportanceControl label="How much should up front cost drive the decision?" value={answers.budget.moveInImportance} onChange={(moveInImportance) => updateAnswer('budget', { moveInImportance })} />
                   </div>
                 </div>
               )}

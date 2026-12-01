@@ -10,7 +10,7 @@ describe('shared comparison results', () => {
     const result = publicResultsData({
       comparison: {
         id: 'comparison-1',
-        name: 'Queens shortlist',
+        name: 'Queens comparison',
         mode: 'comparison',
         status: 'generated',
         session_token: 'secret-session',

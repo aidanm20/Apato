@@ -3,7 +3,7 @@ import { STEPS } from '@/lib/steps';
 
 export default function StepNav({ comparisonId, currentIndex, furthestIndex, prioritiesComplete = false }) {
   return (
-    <nav aria-label="Shortlist progress" className="mb-6 overflow-x-auto">
+    <nav aria-label="Comparison progress" className="mb-6 overflow-x-auto">
       <ol className="flex items-center justify-center gap-2 min-w-max mx-auto px-1">
         {STEPS.map((step, i) => {
           const reachable = i <= furthestIndex;

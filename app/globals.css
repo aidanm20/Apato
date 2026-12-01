@@ -249,3 +249,16 @@ h1, h2, h3, h4 {
     opacity: 0 !important;
   }
 }
+
+/* Results visual preview (app/preview/results): motion is transition-based
+   and switched on by an in-view flag, so reduced-motion just removes it. */
+.pv-anim {
+  transition-property: transform, opacity, stroke-dashoffset, width, height;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pv-anim {
+    transition: none !important;
+  }
+}

@@ -4,7 +4,7 @@ import { getAuthUser } from '@/lib/supabaseServer';
 
 // A comparison is only worth showing/keeping once it has enough properties to
 // actually be useful for its mode — otherwise it's just the empty shell left
-// behind by clicking "Start a New Shortlist" and never finishing the import.
+// behind by clicking "Start a New Comparison" and never finishing the import.
 const MIN_PROPERTIES_FOR_MODE = {
   comparison: 2,
   single_listing_fit: 1,
@@ -34,7 +34,7 @@ export async function GET() {
   }
 
   // Drafts that never reached their mode's minimum property count are
-  // abandoned shells, not real Shortlists — don't show them...
+  // abandoned shells, not real Comparisons — don't show them...
   const comparisons = (allComparisons ?? []).filter((c) => {
     if (c.status !== 'draft') return true;
     const min = MIN_PROPERTIES_FOR_MODE[c.mode] ?? 1;

@@ -58,7 +58,7 @@ export default async function ComparisonOverviewPage({ params }) {
 
       {(properties ?? []).length === 0 ? (
         <div className="border-2 border-dashed border-ink/40 rounded-2xl p-6 mb-8 text-center">
-          <p className="text-sm text-ink/70">No listings have been added to this Shortlist yet.</p>
+          <p className="text-sm text-ink/70">No listings have been added to this Comparison yet.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">

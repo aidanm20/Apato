@@ -10,7 +10,13 @@ import {
   formatLeftoverFieldsForAdditionalInfo,
   mergeAdditionalInfo,
   sanitizeListingFields,
+  factStatesFromExtraction,
+  tidyExtractedListing,
+  sliceBetweenMarkers,
+  leaseTermFromText,
+  isPlatformApplicationFee,
 } from '@/lib/listingSemantics';
+import { buildExtractionPrompt } from '@/lib/extractionPrompt';
 
 const TYPED_FIELDS = [
   'address', 'rent', 'rent_is_estimate', 'sqft', 'beds', 'baths', 'property_type',
@@ -20,35 +26,18 @@ const TYPED_FIELDS = [
   'listing_updated_at', 'photo_reliability', 'extraction_evidence',
 ];
 
-function buildPrompt({ sourceUrl, rawText }) {
-  return `Listing URL (may be empty): ${sourceUrl ?? '(none provided)'}
-
-Pasted listing text:
-"""
-${rawText ?? '(none provided)'}
-"""
-
-Extract a JSON object with these possible keys (omit any not stated in the text):
-address (string), rent (number, monthly), rent_is_estimate (boolean, true only for “starting at”, “from”, a range, or "+"; “fees may apply” alone does not make base rent an estimate),
-sqft (number), beds (number), baths (number), property_type (string, e.g. "studio", "1BR apartment"),
-pet_policy (string, describe what's stated, e.g. "cats allowed, no dogs" or "not specified"),
-parking_info (string), utilities_included (object mapping utility name to boolean, only for utilities mentioned),
-deposit_amount (currency amount only), deposit_rule ({ "type": "months_of_rent", "multiplier": number }),
-broker_fee (number), application_fee (number), application_fee_basis ("per_applicant" or "per_household"),
-other_movein_fees (object mapping fee label to number), lease_term_months (number),
-required_fees_status ("unconfirmed" when required/additional fees may apply),
-available_date (YYYY-MM-DD), listing_updated_at (ISO date-time),
-photo_reliability ("representative" when photos are not of the exact unit),
-image_urls (array of strings, only if image URLs are present in the text).
-
-For utilities_included, true means explicitly included and false means explicitly tenant-paid/not included; omit utilities the text does not address.
-For “1 mo security”, return deposit_rule with multiplier 1 and never deposit_amount: 1.
-Also return field_evidence as an object mapping each returned field to a short exact supporting phrase.
-
-Also include "missing_fields": an array of field names from the list above that are NOT stated anywhere in the text.`;
+// Any unexpected throw would otherwise come back as an HTML 500 page, which the
+// client can only report as "unexpected response". Return the real message.
+export async function POST(request, context) {
+  try {
+    return await handleExtract(request, context);
+  } catch (err) {
+    console.error('extract route failed:', err);
+    return Response.json({ error: `Extraction failed: ${err?.message ?? 'unknown error'}` }, { status: 500 });
+  }
 }
 
-export async function POST(request, { params }) {
+async function handleExtract(request, { params }) {
   const { id: comparisonId } = await params;
   const comparison = await authorizeComparison(comparisonId);
   if (!comparison) {
@@ -65,12 +54,12 @@ export async function POST(request, { params }) {
     }, { status: 400 });
   }
 
-  const prompt = buildPrompt({ sourceUrl, rawText });
+  const prompt = buildExtractionPrompt({ sourceUrl, rawText });
   let extracted;
   let lastErr;
-  for (const maxTokens of [800, 1500]) {
+  for (const maxTokens of [3500, 5000]) {
     try {
-      extracted = await askClaudeJSON({ system: EXTRACTION_SYSTEM, prompt, maxTokens });
+      extracted = await askClaudeJSON({ system: EXTRACTION_SYSTEM, prompt, maxTokens, temperature: 0, timeoutMs: 60000 });
       lastErr = null;
       break;
     } catch (err) {
@@ -81,10 +70,43 @@ export async function POST(request, { params }) {
     return Response.json({ error: `Extraction failed: ${lastErr.message}` }, { status: 502 });
   }
 
+  // A full-page paste includes other listings and site boilerplate. The text
+  // regexes in reconcileListingExtraction (utilities, deposit, rent-is-estimate)
+  // must only see the main listing. The model gives the first and last few
+  // words of that section; slice between them, and fall back to the whole
+  // paste if either marker can't be found.
+  const excerpt = extracted
+    ? sliceBetweenMarkers(rawText, extracted.main_listing_start, extracted.main_listing_end)
+    : null;
+  if (extracted) {
+    delete extracted.main_listing_start;
+    delete extracted.main_listing_end;
+    delete extracted.main_listing_text;
+  }
+  const listingText = excerpt ?? rawText;
+
+  // laundry, AC and the open-ended extras live in fact_states, not columns.
+  // Pull them out before the column pass so the extras list isn't also dumped
+  // into additional_info as an "unknown field".
+  tidyExtractedListing(extracted);
+  const factUpdates = factStatesFromExtraction(extracted ?? {});
+  if (extracted) delete extracted.other_details;
+
   // Coerce Claude's reply to the column types first ("$2,500" -> 2500) so one
   // unreadable value can't make Postgres reject the whole update.
   const { values: cleaned, rejected: rejectedExtracted } = sanitizeListingFields(extracted);
-  const resolved = reconcileListingExtraction({ mapped: cleaned, prose: cleaned, text: rawText });
+  const resolved = reconcileListingExtraction({ mapped: cleaned, prose: cleaned, text: listingText });
+  // The rental site's own apply fee ("Just $40 for 30 days") isn't the landlord's.
+  if (resolved.application_fee != null && isPlatformApplicationFee(resolved.application_fee, rawText)) {
+    resolved.application_fee = null;
+    resolved.application_fee_basis = null;
+  }
+  // Backstop: a lease length the listing states outright shouldn't depend on
+  // the model noticing it.
+  if (resolved.lease_term_months == null) {
+    const lease = leaseTermFromText(listingText) ?? leaseTermFromText(rawText);
+    if (lease != null) resolved.lease_term_months = lease;
+  }
   const updates = {
     raw_extracted: extracted,
     scraped_at: new Date().toISOString(),
@@ -108,14 +130,19 @@ export async function POST(request, { params }) {
     ...rejectedExtracted,
     ...rejectedResolved,
   ];
-  if (leftoverLines.length > 0) {
+  if (leftoverLines.length > 0 || Object.keys(factUpdates).length > 0) {
     const { data: existingRow } = await supabase
       .from('comparison_properties')
-      .select('additional_info')
+      .select('additional_info, fact_states')
       .eq('id', propertyId)
       .eq('comparison_id', comparisonId)
       .single();
-    updates.additional_info = mergeAdditionalInfo(existingRow?.additional_info, leftoverLines);
+    if (leftoverLines.length > 0) {
+      updates.additional_info = mergeAdditionalInfo(existingRow?.additional_info, leftoverLines);
+    }
+    if (Object.keys(factUpdates).length > 0) {
+      updates.fact_states = { ...(existingRow?.fact_states ?? {}), ...factUpdates };
+    }
   }
 
   let { data, error } = await supabase

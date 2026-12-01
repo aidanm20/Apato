@@ -104,7 +104,7 @@ describe('listing extraction semantics', () => {
 });
 
 describe('additional info fallback net', () => {
-  it('surfaces broker/application fee, utilities, and commute even though they map to their own columns', () => {
+  it('surfaces broker/application fee and commute even though they map to their own columns, but not utilities (shown in their own row)', () => {
     const lines = formatLeftoverFieldsForAdditionalInfo({
       resolved: {
         broker_fee: 500,
@@ -118,9 +118,9 @@ describe('additional info fallback net', () => {
     expect(lines).toEqual(expect.arrayContaining([
       'Broker fee: $500',
       'Application fee: $75',
-      expect.stringContaining('heat included'),
       'Commute mentioned in listing: 12 min each way',
     ]));
+    expect(lines.some((line) => /heat|utilit/i.test(line))).toBe(false);
   });
 
   it('surfaces prose fields that map to no known column at all', () => {
@@ -279,5 +279,104 @@ describe('utility wording', () => {
   it('still reads real utility mentions', () => {
     const result = extractListingSemantics('Water and electricity included.');
     expect(result.utilities_included).toEqual({ water: true, electricity: true });
+  });
+});
+
+describe('open-ended extras', () => {
+  it('keeps valid items, defaults unknown categories, and drops junk and duplicates', async () => {
+    const { normalizeOtherDetails } = await import('@/lib/listingSemantics');
+    expect(normalizeOtherDetails([
+      { label: 'Dishwasher', value: 'Yes', category: 'unit_features' },
+      { label: 'dishwasher', value: 'yes', category: 'unit_features' },
+      { label: 'Doorman', value: 'Part-time', category: 'made_up' },
+      { label: '', value: 'x', category: 'other' },
+      { label: 'Heat', value: '', category: 'utilities' },
+      'nope',
+    ])).toEqual([
+      { label: 'Dishwasher', value: 'Yes', category: 'unit_features' },
+      { label: 'Doorman', value: 'Part-time', category: 'other' },
+    ]);
+    expect(normalizeOtherDetails(undefined)).toEqual([]);
+  });
+
+  it('maps laundry, AC and extras into fact_states shapes', async () => {
+    const { factStatesFromExtraction } = await import('@/lib/listingSemantics');
+    const facts = factStatesFromExtraction({
+      laundry: 'none',
+      air_conditioning: false,
+      other_details: [{ label: 'Heat', value: 'Owner pays', category: 'utilities' }],
+    });
+    expect(facts.laundry).toEqual({ status: 'confirmed_absent', value: 'none', source: 'listing' });
+    expect(facts.air_conditioning.status).toBe('confirmed_absent');
+    expect(facts.other_details).toHaveLength(1);
+    expect(factStatesFromExtraction({})).toEqual({});
+  });
+});
+
+describe('extraction tidy-ups', () => {
+  it('drops extras that repeat typed fields or utilities, and keeps the rest', async () => {
+    const { factStatesFromExtraction } = await import('@/lib/listingSemantics');
+    const facts = factStatesFromExtraction({
+      utilities_included: { heat: true, electricity: false },
+      other_details: [
+        { label: 'Lease term', value: '1 year', category: 'policies' },
+        { label: 'Owner pays', value: 'heat', category: 'utilities' },
+        { label: 'Credit score requirement', value: '700+', category: 'policies' },
+        { label: 'Listed by', value: 'Apartments NY (917) 456-9167', category: 'other' },
+      ],
+    });
+    expect(facts.other_details.map((d) => d.label)).toEqual(['Credit score requirement', 'Listed by']);
+  });
+
+  it('turns "available now" into a date and sentence-cases text fields', async () => {
+    const { tidyExtractedListing, normalizeAvailableNow } = await import('@/lib/listingSemantics');
+    expect(normalizeAvailableNow('Available now', new Date('2026-11-29T12:00:00Z'))).toBe('2026-11-29');
+    expect(normalizeAvailableNow('Available Aug 31 2026')).toBe('Available Aug 31 2026');
+    const tidy = tidyExtractedListing({ pet_policy: 'no pets', parking_info: 'contact manager', property_type: 'apartment' });
+    expect(tidy).toEqual({ pet_policy: 'No pets', parking_info: 'Contact manager', property_type: 'Apartment' });
+  });
+});
+
+describe('whole-page paste helpers', () => {
+  it('slices the main listing between start and end markers, tolerating whitespace', async () => {
+    const { sliceBetweenMarkers } = await import('@/lib/listingSemantics');
+    const page = `nav stuff\nOther card $2,000/mo\nAccepts Zillow\napplications\n$1,885/mo Total monthly price and a long description of the unit that goes on for a while\nLease term: 1 Year\nSimilar homes $2,099 elsewhere`;
+    const slice = sliceBetweenMarkers(page, 'Accepts Zillow applications', 'Lease term: 1 Year');
+    expect(slice.startsWith('Accepts Zillow')).toBe(true);
+    expect(slice.endsWith('Lease term: 1 Year')).toBe(true);
+    expect(slice).not.toContain('Similar homes');
+    expect(sliceBetweenMarkers(page, 'not in the page at all', 'Lease term: 1 Year')).toBeNull();
+    expect(sliceBetweenMarkers(page, undefined, undefined)).toBeNull();
+  });
+
+  it('reads an explicitly stated lease length', async () => {
+    const { leaseTermFromText } = await import('@/lib/listingSemantics');
+    expect(leaseTermFromText('Financial & listing details\nLease term: 1 Year')).toBe(12);
+    expect(leaseTermFromText('Based on a 12-month lease and includes fixed fees')).toBe(12);
+    expect(leaseTermFromText('Lease term: 18 months')).toBe(18);
+    expect(leaseTermFromText('no mention')).toBeNull();
+  });
+
+  it('drops score and marketing extras', async () => {
+    const { factStatesFromExtraction } = await import('@/lib/listingSemantics');
+    const facts = factStatesFromExtraction({
+      other_details: [
+        { label: 'Walk Score', value: '78', category: 'location' },
+        { label: 'Bike Score', value: '77', category: 'location' },
+        { label: 'Location', value: 'Prime location near everything', category: 'location' },
+        { label: 'Appliances included', value: 'Freezer, Oven', category: 'unit_features' },
+      ],
+    });
+    expect(facts.other_details.map((d) => d.label)).toEqual(['Appliances included']);
+  });
+});
+
+describe('platform application fee', () => {
+  it('flags the rental site’s own apply fee but not a landlord fee', async () => {
+    const { isPlatformApplicationFee } = await import('@/lib/listingSemantics');
+    const page = "Click 'Apply now' to fill out the online form. Just $40 for 30 days.";
+    expect(isPlatformApplicationFee(40, page)).toBe(true);
+    expect(isPlatformApplicationFee(75, page)).toBe(false);
+    expect(isPlatformApplicationFee(40, 'Application fee $40 payable to landlord')).toBe(false);
   });
 });

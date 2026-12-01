@@ -15,14 +15,6 @@ import { furthestStepIndex } from '@/lib/steps';
 
 const TASK_CHOICES = [
   {
-    key: 'explore',
-    icon: 'match',
-    color: 'signal',
-    title: 'Find apartments',
-    body: 'Start with what matters to you and see suitable options from tracked inventory.',
-    comingSoon: true,
-  },
-  {
     key: 'compare',
     icon: 'home',
     color: 'iris',
@@ -66,11 +58,7 @@ function TaskChoiceScreen() {
   const router = useRouter();
 
   function handleChoice(choice) {
-    // "Explore listing options" isn't built yet (needs a recommendation engine
-    // against tracked inventory) — route into the same manual-import flow as
-    // "a few listings to compare" rather than a dead end.
-    const mode = choice.mode ?? 'compare';
-    router.push(`/compare/new?mode=${mode}`);
+    router.push(`/compare/new?mode=${choice.mode}`);
   }
 
   return (
@@ -88,7 +76,7 @@ function TaskChoiceScreen() {
           What are you here to <HandDrawnUnderline variant={1}>do?</HandDrawnUnderline>
         </h1>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-left">
           {TASK_CHOICES.map((choice) => (
             <button
               key={choice.key}
@@ -96,11 +84,6 @@ function TaskChoiceScreen() {
               onClick={() => handleChoice(choice)}
               className="relative bg-cream-raised border-2 border-ink rounded-2xl p-5 text-left hover:-translate-y-0.5 hover:shadow-[var(--shadow-sticker-sm)] transition-all"
             >
-              {choice.comingSoon && (
-                <span className="absolute top-3 right-3 text-[10px] font-bold uppercase tracking-wide text-ink/60 border-2 border-ink rounded-full px-2 py-0.5 bg-cream">
-                  Soon
-                </span>
-              )}
               <IconBadge icon={choice.icon} color={choice.color} />
               <p className="font-display font-bold text-base mt-3 mb-1">{choice.title}</p>
               <p className="text-sm text-ink/70">{choice.body}</p>
@@ -109,7 +92,7 @@ function TaskChoiceScreen() {
         </div>
 
         <Link href="/account" className="inline-block mt-8 text-sm font-semibold text-signal hover:underline">
-          I already have a Shortlist
+          I already have a Comparison
         </Link>
       </div>
     </main>
@@ -120,7 +103,6 @@ const MODE_COPY = {
   compare: {
     title: 'Add your listings',
     intro: 'Add up to three listings you’ve already found. Confirm each one before moving on.',
-    emptyHint: 'Paste a listing link, upload images, or enter details manually to add your first listing.',
     max: 3,
     min: 2,
     belowMinHint: 'add at least 2 to compare',
@@ -128,7 +110,6 @@ const MODE_COPY = {
   single: {
     title: 'Add your listing',
     intro: 'Add the listing you’re considering. Confirm it’s correct before continuing.',
-    emptyHint: 'Paste a listing link, upload images, or enter details manually to add it.',
     max: 1,
     min: 1,
     belowMinHint: 'add the apartment to continue',
@@ -256,7 +237,7 @@ function ImportFlow({ mode, existingId }) {
     return (
       <main className="min-h-screen px-6 py-10 max-w-3xl mx-auto">
         <p className="text-sm text-ink bg-coral/15 border-2 border-coral rounded-2xl px-4 py-3">
-          Couldn&rsquo;t start a Shortlist: {initError}
+          Couldn&rsquo;t start a Comparison: {initError}
         </p>
       </main>
     );
@@ -287,12 +268,6 @@ function ImportFlow({ mode, existingId }) {
 
       <h1 className="font-display font-extrabold text-2xl mb-1">{copy.title}</h1>
       <p className="text-ink/70 mb-6">{copy.intro}</p>
-
-      {properties.length === 0 && (
-        <div className="border-2 border-dashed border-ink/40 rounded-2xl p-6 mb-6 text-center">
-          <p className="text-sm text-ink/70">{copy.emptyHint}</p>
-        </div>
-      )}
 
       <div className="space-y-4 mb-6">
         {properties.map((p, i) => (

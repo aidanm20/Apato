@@ -39,7 +39,7 @@ export default function SampleComparisonPage() {
               See how they compare
             </h1>
             <p className="text-ink/70">
-              A read-only example using the same result logic as a real shortlist. Scores reflect this renter&rsquo;s priorities, not overall property quality.
+              A read-only example using the same result logic as a real comparison. Scores reflect this renter&rsquo;s priorities, not overall property quality.
             </p>
           </div>
           <RLButton href="/compare/new">Compare my listings</RLButton>
@@ -129,7 +129,7 @@ export default function SampleComparisonPage() {
         />
 
         <div className="text-center border-t-2 border-ink/15 pt-10">
-          <h2 className="font-display font-extrabold text-2xl mb-2">Compare your own shortlist</h2>
+          <h2 className="font-display font-extrabold text-2xl mb-2">Compare your own listings</h2>
           <p className="text-ink/65 mb-5">Add a few listings and tell Rae what matters to you.</p>
           <RLButton href="/compare/new" size="lg">Get started</RLButton>
         </div>
