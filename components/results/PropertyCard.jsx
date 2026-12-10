@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { PROPERTY_COLOR } from '@/lib/chartColors';
 import ListingTitleLink from '@/components/ListingTitleLink';
 import { propertyLabel } from '@/lib/propertyLabel';
+import { comparableMonthly } from '@/lib/priorityFit';
 
 function shortAddress(address) {
   const parts = String(address ?? 'Property').split(',').map((part) => part.trim()).filter(Boolean);
@@ -244,11 +245,12 @@ export default function PropertyCard({
 
       {costSummary && (
         <p className="text-sm font-semibold text-ink/70 mt-auto mb-3">
-          {costSummary.hasCostShare ? 'Est. your share ' : 'Est. '}${Math.round(costSummary.monthlyMin)?.toLocaleString()}{(costLineItems ?? []).some((item) => item.category === 'monthly' && item.source === 'needs_confirmation')
-            ? '+'
-            : costSummary.monthlyMax != null && costSummary.monthlyMax !== costSummary.monthlyMin
-              ? `–$${costSummary.monthlyMax.toLocaleString()}`
-              : ''}/mo
+          {costSummary.hasCostShare ? 'Est. your share ' : 'Est. '}~${Math.round(comparableMonthly(costSummary) ?? 0).toLocaleString()}/mo
+          {Number(costSummary.estimatedUnknownMonthly) > 0 && (
+            <span className="block text-xs font-medium text-ink/50">
+              incl. ~${Math.round(costSummary.estimatedUnknownMonthly).toLocaleString()} estimated utilities the listing doesn’t mention
+            </span>
+          )}
         </p>
       )}
 

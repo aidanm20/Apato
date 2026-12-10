@@ -29,10 +29,12 @@ describe('unified priority scoring', () => {
     };
     const scores = computePriorityFit(properties, profile, context());
     expect(scores.A.dims.monthly_affordability.weight).toBe(8);
-    expect(scores.A.dims.commute).toMatchObject({ score: 20, weight: 1.6, included: true });
-    expect(scores.B.dims.commute).toMatchObject({ score: 60, weight: 1.6, included: true });
-    expect(scores.A.base_score).toBeCloseTo(86.7, 1);
-    expect(scores.B.base_score).toBeCloseTo(76.7, 1);
+    expect(scores.A.dims.commute).toMatchObject({ score: 60, weight: 1.6, included: true });
+    expect(scores.B.dims.commute.score).toBeCloseTo(93.3, 1);
+    expect(scores.A.dims.monthly_affordability.score).toBeCloseTo(95.2, 1);
+    expect(scores.B.dims.monthly_affordability.score).toBeCloseTo(54, 1);
+    expect(scores.A.base_score).toBeCloseTo(89.3, 1);
+    expect(scores.B.base_score).toBeCloseTo(60.6, 1);
     expect(scores.A.overall_score).toBe(scores.A.base_score);
   });
 
@@ -74,13 +76,14 @@ describe('unified priority scoring', () => {
         type: 'firm',
         label: 'This listing has shared laundry, so it doesn’t meet your in-unit laundry must-have',
         evidence: 'This listing has shared laundry',
-        nominal_amount: -20,
-        applied_amount: -20,
+        // Shared laundry is a near miss on an in-unit must-have: 60% of -20.
+        nominal_amount: -12,
+        applied_amount: -12,
         status: 'conflicts',
       }),
     ]);
-    expect(scores.A.nominal_penalty).toBe(-20);
-    expect(scores.A.applied_penalty).toBe(-20);
+    expect(scores.A.nominal_penalty).toBe(-12);
+    expect(scores.A.applied_penalty).toBe(-12);
   });
 
   it('keeps a legacy shared-laundry-only dealbreaker when there is no positive laundry answer', () => {
@@ -128,7 +131,7 @@ describe('unified priority scoring', () => {
 
   it('lets Vibe importance change the base score and ranking while cuisine stays a bonus', () => {
     const shared = context({
-      costSummaryByPropertyId: { A: { monthlyMax: 3500 }, B: { monthlyMax: 2500 } },
+      costSummaryByPropertyId: { A: { monthlyMax: 2700 }, B: { monthlyMax: 2500 } },
       vibeFitsByPropertyId: {
         A: { evidence: [{ id: 'a:grocery', category_key: 'grocery', label: 'Groceries', score: 100, role: 'primary', importance: 2 }, { id: 'a:food', category_key: 'food', label: 'Korean food', score: 100, role: 'bonus', importance: 0.5 }] },
         B: { evidence: [{ id: 'b:grocery', category_key: 'grocery', label: 'Groceries', score: 50, role: 'primary', importance: 2 }, { id: 'b:food', category_key: 'food', label: 'Korean food', score: 0, role: 'bonus', importance: 0.5 }] },
@@ -179,9 +182,14 @@ describe('unified priority scoring', () => {
 
   it('supports progressive monthly scoring and optional commute targets', () => {
     const profile = { monthly_budget: 3100, structured_requirements: [{ id: 'comfortable_monthly_budget', desired_value: 2800 }] };
-    expect(monthlyAffordabilityScore({ monthlyMax: 2800 }, profile)).toBe(100);
-    expect(monthlyAffordabilityScore({ monthlyMax: 2950 }, profile)).toBe(85);
+    expect(monthlyAffordabilityScore({ monthlyMax: 2200 }, profile)).toBe(100);
+    expect(monthlyAffordabilityScore({ monthlyMax: 2800 }, profile)).toBe(90);
+    expect(monthlyAffordabilityScore({ monthlyMax: 2950 }, profile)).toBe(80);
     expect(monthlyAffordabilityScore({ monthlyMax: 3100 }, profile)).toBe(70);
-    expect(commuteFitScore({ durationMinutes: 40 }, { structured_requirements: [{ id: 'commute_target', desired_value: 30 }] })).toBe(80);
+    expect(monthlyAffordabilityScore({ monthlyMax: 3565 }, profile)).toBeCloseTo(25, 5);
+    const target = { structured_requirements: [{ id: 'commute_target', desired_value: 30 }] };
+    expect(commuteFitScore({ durationMinutes: 30 }, target)).toBe(90);
+    expect(commuteFitScore({ durationMinutes: 40 }, target)).toBe(60);
+    expect(commuteFitScore({ durationMinutes: 40 }, {})).toBe(60);
   });
 });

@@ -36,6 +36,12 @@ describe('costEngine characterization', () => {
       monthlyMax: 2770,
       moveInMin: 0,
       moveInMax: 0,
+      // Ranking fills unknown utilities with the same regional estimate for
+      // every listing (electric + gas + internet: $120–$210).
+      comparableMonthlyMin: 2882,
+      comparableMonthlyMax: 2980,
+      comparableMonthly: 2931,
+      estimatedUnknownMonthly: 165,
       unresolvedCount: 1,
     });
   });
