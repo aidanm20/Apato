@@ -414,7 +414,7 @@ function NumberField({ label, value, onChange, required = false, hint, info }) {
 }
 
 function MaximumBudgetSlider({ value, onChange }) {
-  const amount = Math.min(8000, Math.max(1000, Number(value) || 3000));
+  const amount = Math.min(8000, Math.max(100, Number(value) || 3000));
   return (
     <div>
       <p className="mb-2 text-sm font-bold">Maximum monthly cost *</p>
@@ -424,18 +424,18 @@ function MaximumBudgetSlider({ value, onChange }) {
         </output>
         <input
           type="range"
-          min="1000"
+          min="100"
           max="8000"
-          step="100"
+          step="50"
           value={amount}
           aria-label="Maximum monthly cost"
           aria-valuetext={`$${amount.toLocaleString('en-US')} per month`}
           className="rl-budget-range w-full"
-          style={{ '--range-progress': `${((amount - 1000) / 7000) * 100}%` }}
+          style={{ '--range-progress': `${((amount - 100) / 7900) * 100}%` }}
           onChange={(event) => onChange(Number(event.target.value))}
         />
         <div className="mt-1 flex justify-between text-xs font-semibold text-ink/45">
-          <span>$1,000</span>
+          <span>$100</span>
           <span>$8,000+</span>
         </div>
       </div>
@@ -808,12 +808,31 @@ export default function PrioritiesPage() {
         <StepNav comparisonId={id} currentIndex={1} furthestIndex={Math.max(1, furthestStepIndex(status))} prioritiesComplete={completed} />
 
         {screen === 'intro' ? (
-          <section className="mx-auto flex min-h-[62vh] max-w-xl flex-col items-center justify-center text-center">
-            <Rae size={132} expression="happy" className="mb-3" />
-            <div className="w-full rounded-2xl border-2 border-ink bg-white px-5 py-4 text-left shadow-[var(--shadow-sticker-sm)]">
-              <p className="text-base font-semibold leading-relaxed">Let me know what matters to you!</p>
+          <section className="mx-auto flex min-h-[64vh] max-w-2xl flex-col items-center justify-center py-4 text-center sm:py-6">
+            <Rae size={112} expression="happy" className="max-sm:h-auto max-sm:w-[84px]" />
+            <div className="relative mt-4 max-w-md rounded-2xl sm:max-w-none border-2 border-ink bg-white px-5 py-3 shadow-[var(--shadow-sticker-sm)]">
+              {/* Bubble tail pointing up at Rae */}
+              <span aria-hidden="true" className="absolute -top-[9px] left-1/2 h-4 w-4 -translate-x-1/2 rotate-45 border-l-2 border-t-2 border-ink bg-white" />
+              <p className="relative text-[15px] font-semibold leading-snug">Tell me what matters and I&rsquo;ll weigh every listing against it.</p>
             </div>
-            <RLButton size="lg" className="mt-6" onClick={() => { sessionStorage.setItem(`Apato:priorities-intro:${id}`, 'seen'); setScreen('section'); }}>Let&rsquo;s get into it</RLButton>
+
+            <h1 className="mt-6 font-display sm:mt-9 text-3xl font-extrabold leading-tight sm:text-4xl">
+              What <HandDrawnUnderline variant={1}>matters</HandDrawnUnderline> to you?
+            </h1>
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-ink/65">
+              Five quick sections. You can review and change every answer before you see results.
+            </p>
+
+            <ol className="mt-5 flex flex-wrap justify-center gap-1.5 sm:mt-7 sm:gap-2" aria-label="Sections">
+              {SECTIONS.map((section, index) => (
+                <li key={section.id} className="flex items-center gap-1.5 rounded-full border-2 border-ink bg-white py-0.5 pl-0.5 pr-3 text-xs font-bold shadow-[var(--shadow-sticker-sm)] sm:gap-2 sm:py-1 sm:pl-1 sm:pr-3.5 sm:text-sm">
+                  <IconBadge icon={section.icon} color={section.color} size={26} />
+                  <span><span className="sr-only">{index + 1}. </span>{section.title}</span>
+                </li>
+              ))}
+            </ol>
+
+            <RLButton size="lg" className="mt-6 sm:mt-9" onClick={() => { sessionStorage.setItem(`Apato:priorities-intro:${id}`, 'seen'); setScreen('section'); }}>Let&rsquo;s get into it</RLButton>
           </section>
         ) : screen === 'review' ? (
           <>
@@ -1052,8 +1071,8 @@ export default function PrioritiesPage() {
 
             {error && <p role="alert" className="mt-4 rounded-xl border-2 border-coral bg-white p-3 text-sm font-semibold text-coral">{error}</p>}
             <div className="mt-6 flex flex-wrap items-center justify-center gap-4">
+              <button type="button" onClick={editingFromReview ? cancelEdit : () => sectionIndex === 0 ? router.push(`/compare/${id}/listings`) : setSectionIndex((index) => index - 1)} className="rounded-full border-2 border-ink/25 bg-white/60 px-5 py-2.5 text-sm font-bold text-ink/65 transition-colors hover:border-ink hover:text-ink">{editingFromReview ? 'Cancel' : '← Back'}</button>
               <RLButton size="lg" onClick={editingFromReview ? saveEditAndReturn : nextSection} disabled={busy || (section.id === 'budget' && (!answers.budget.maximum || (answers.budget.comfortable && answers.budget.comfortable > answers.budget.maximum))) || (section.id === 'commute' && !answers.commute.skip && (!answers.commute.address || answers.commute.lat == null || answers.commute.lng == null || !answers.commute.mode))}>{busy ? 'Saving…' : editingFromReview ? 'Save & update comparison' : sectionIndex === SECTIONS.length - 1 ? 'Review priorities' : 'Next →'}</RLButton>
-              <button type="button" onClick={editingFromReview ? cancelEdit : () => sectionIndex === 0 ? router.push(`/compare/${id}/listings`) : setSectionIndex((index) => index - 1)} className="text-sm font-bold text-ink/55 underline">{editingFromReview ? 'Cancel' : 'Back'}</button>
             </div>
           </>
         )}

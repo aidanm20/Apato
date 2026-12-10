@@ -4,7 +4,7 @@ import { STEPS } from '@/lib/steps';
 export default function StepNav({ comparisonId, currentIndex, furthestIndex, prioritiesComplete = false }) {
   return (
     <nav aria-label="Comparison progress" className="mb-6 overflow-x-auto">
-      <ol className="flex items-center justify-center gap-2 min-w-max mx-auto px-1">
+      <ol className="flex items-center justify-center gap-1.5 sm:gap-2 min-w-max mx-auto px-1">
         {STEPS.map((step, i) => {
           const reachable = i <= furthestIndex;
           const isCurrent = i === currentIndex;
@@ -12,7 +12,7 @@ export default function StepNav({ comparisonId, currentIndex, furthestIndex, pri
           const content = (
             <span
               aria-current={isCurrent ? 'step' : undefined}
-              className={`text-xs font-bold px-2.5 py-1 rounded-full border-2 whitespace-nowrap ${
+              className={`text-xs font-bold px-2 sm:px-2.5 py-1 rounded-full border-2 whitespace-nowrap ${
                 isCurrent
                   ? 'bg-zest border-ink text-ink'
                   : reachable
@@ -24,13 +24,13 @@ export default function StepNav({ comparisonId, currentIndex, furthestIndex, pri
             </span>
           );
           return (
-            <li key={step.key} className="flex items-center gap-2 min-w-0">
+            <li key={step.key} className="flex items-center gap-1.5 sm:gap-2 min-w-0">
               {reachable && !isCurrent ? (
                 <Link href={step.path(comparisonId)}>{content}</Link>
               ) : (
                 content
               )}
-              {i < STEPS.length - 1 && <span className="text-ink/20">&ndash;</span>}
+              {i < STEPS.length - 1 && <span aria-hidden="true" className="hidden text-ink/20 sm:inline">&ndash;</span>}
             </li>
           );
         })}

@@ -137,7 +137,7 @@ export default function CommuteLocationInput({
         autoFocus
       />
       <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-ink/45">
-        {loading ? 'Searching…' : selectedLocation ? 'Selected' : 'NYC only'}
+        {loading ? 'Searching…' : selectedLocation ? 'Selected' : ''}
       </span>
 
       {open && (
@@ -169,7 +169,7 @@ export default function CommuteLocationInput({
 
       {error && <p className="mt-2 text-sm font-semibold text-coral">{error}</p>}
       {!error && !selectedLocation && displayValue.trim().length >= 2 && !loading && suggestions.length === 0 && (
-        <p className="mt-2 text-xs text-ink/50">Choose a New York City result from the suggestions.</p>
+        <p className="mt-2 text-xs text-ink/50">No matches yet. Try a fuller address or place name.</p>
       )}
     </div>
   );
