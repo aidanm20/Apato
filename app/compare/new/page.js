@@ -91,7 +91,7 @@ function TaskChoiceScreen() {
           ))}
         </div>
 
-        <Link href="/account" className="inline-block mt-8 text-sm font-semibold text-signal hover:underline">
+        <Link href="/account" className="inline-block mt-8 py-1 text-sm font-semibold text-signal hover:underline">
           I already have a Comparison
         </Link>
       </div>

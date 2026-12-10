@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { safeHttpUrl } from '@/lib/safeUrl';
 import RLButton from '@/components/RLButton';
 import Blob from '@/components/Blob';
 import { CrownBadge } from '@/components/results/PropertyCard';
@@ -18,9 +19,10 @@ const COMPARISON_STATUS_LABEL = {
 function ListingName({ property }) {
   const name = propertyLabel(property, 'Listing details pending');
   const content = <span className="font-display font-bold leading-tight">{name}</span>;
-  if (property.source !== 'link' || !property.source_url) return content;
+  const href = property.source === 'link' ? safeHttpUrl(property.source_url) : null;
+  if (!href) return content;
   return (
-    <a href={property.source_url} target="_blank" rel="noreferrer" className="hover:text-signal hover:underline" title="Open original listing">
+    <a href={href} target="_blank" rel="noreferrer" className="hover:text-signal hover:underline" title="Open original listing">
       {content} <span aria-hidden="true">↗</span>
     </a>
   );
@@ -96,7 +98,7 @@ function ComparisonCard({ comparison, isMostRecent, onDelete, deleting }) {
       {comparison.resultOutcome === 'tie' && <p className="mt-3 text-xs font-bold text-ink/55">Result: too close to call</p>}
 
       <footer className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
-        <Link href={resultsHref} className="text-sm font-bold text-signal underline decoration-2 underline-offset-4">
+        <Link href={resultsHref} className="inline-block py-1 text-sm font-bold text-signal underline decoration-2 underline-offset-4">
           {comparison.status === 'generated' ? 'View results' : 'Continue'}
         </Link>
         {comparison.status === 'generated' && <ShareButton comparisonId={comparison.id} />}

@@ -69,7 +69,7 @@ function ProfileLinks({ links }) {
             href={link.href}
             target="_blank"
             rel="noreferrer"
-            className="text-signal underline decoration-2 underline-offset-4 transition-colors hover:text-ink"
+            className="inline-block py-1 text-signal underline decoration-2 underline-offset-4 transition-colors hover:text-ink"
           >
             {link.label} ↗
           </a>

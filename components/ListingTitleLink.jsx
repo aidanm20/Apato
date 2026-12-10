@@ -1,5 +1,7 @@
+import { safeHttpUrl } from '@/lib/safeUrl';
+
 export function originalListingUrl(property) {
-  return property?.source === 'link' && property?.source_url ? property.source_url : null;
+  return property?.source === 'link' && property?.source_url ? safeHttpUrl(property.source_url) : null;
 }
 
 export default function ListingTitleLink({ property, children, className = '' }) {

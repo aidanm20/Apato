@@ -153,7 +153,7 @@ export default function Home() {
 
             <div className="text-center mt-6">
               <p className="text-sm text-ink/60 mb-3">Costs, priorities, commute, and the questions still worth asking.</p>
-              <Link href="/compare/sample" className="text-signal font-bold hover:underline text-sm">
+              <Link href="/compare/sample" className="inline-block py-1 text-signal font-bold hover:underline text-sm">
                 Explore the full comparison &rarr;
               </Link>
             </div>

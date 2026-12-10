@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { authorizeComparison } from '@/lib/authorizeComparison';
+import { safeHttpUrl } from '@/lib/safeUrl';
 
 // Fields tracked listings never carry — always flagged missing on import.
 const TRACKED_LISTING_MISSING_FIELDS = [
@@ -58,7 +59,10 @@ export async function POST(request, { params }) {
     if (!body.sourceUrl && !body.rawText) {
       return Response.json({ error: 'Provide a listing link or pasted description.' }, { status: 400 });
     }
-    row.source_url = body.sourceUrl ?? null;
+    if (body.sourceUrl && !safeHttpUrl(body.sourceUrl)) {
+      return Response.json({ error: 'Listing links must start with http:// or https://.' }, { status: 400 });
+    }
+    row.source_url = body.sourceUrl ? safeHttpUrl(body.sourceUrl) : null;
     row.missing_fields = MANUAL_FIELDS; // populated once /extract runs
     row.user_confirmed = false;
   } else if (source === 'photo') {

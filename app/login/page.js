@@ -25,19 +25,12 @@ export default function LoginPage() {
       password,
     });
     if (error) {
-      const exists = await fetch('/api/auth/check-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email.trim() }),
-      })
-        .then((r) => r.json())
-        .then((data) => data.exists)
-        .catch(() => undefined);
-
       setBusy(false);
-      if (exists === false) setError("We couldn't find an account with that email.");
-      else if (exists === true) setError('Incorrect password.');
-      else setError(error.message);
+      // One message for both cases, so the login form can't be used to find
+      // out which email addresses have accounts.
+      setError(error.status === 400 || /invalid login credentials/i.test(error.message)
+        ? 'Incorrect email or password.'
+        : error.message);
       return;
     }
     setBusy(false);

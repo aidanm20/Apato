@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Baloo_2, Inter } from "next/font/google";
 import Link from "next/link";
 import AuthWidget from "@/components/AuthWidget";
+import MobileNav from "@/components/MobileNav";
 import "./globals.css";
 
 const baloo = Baloo_2({
@@ -50,6 +51,7 @@ export default function RootLayout({
                 My Comparisons
               </Link>
               <AuthWidget />
+              <MobileNav />
             </div>
           </div>
         </header>

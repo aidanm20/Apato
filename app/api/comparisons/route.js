@@ -23,9 +23,13 @@ export async function GET() {
     .select('*, comparison_properties(id, nickname, address, rent, image_urls, source, source_url, position)')
     .order('updated_at', { ascending: false });
 
-  query = user
-    ? query.or(`user_id.eq.${user.id},session_token.eq.${sessionToken ?? ''}`)
-    : query.eq('session_token', sessionToken);
+  // Both values are validated UUIDs (getSessionToken rejects anything else),
+  // so nothing client-controlled can add extra clauses to this filter.
+  query = user && sessionToken
+    ? query.or(`user_id.eq.${user.id},session_token.eq.${sessionToken}`)
+    : user
+      ? query.eq('user_id', user.id)
+      : query.eq('session_token', sessionToken);
 
   const { data: allComparisons, error } = await query;
 

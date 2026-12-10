@@ -15,9 +15,21 @@ export async function POST(request) {
   }
   const { email } = parsed.data;
 
-  const { error } = await supabase
+  // Only a new (or returning) subscriber gets the welcome email; re-posting an
+  // address that is already subscribed must not send it again, or this
+  // unauthenticated endpoint could be used to flood someone's inbox.
+  const { data: existing } = await supabase
     .from('newsletter_subscribers')
-    .upsert({ email, unsubscribed_at: null }, { onConflict: 'email' });
+    .select('email, unsubscribed_at')
+    .eq('email', email)
+    .maybeSingle();
+  const alreadySubscribed = Boolean(existing && !existing.unsubscribed_at);
+
+  const { error } = alreadySubscribed
+    ? { error: null }
+    : await supabase
+      .from('newsletter_subscribers')
+      .upsert({ email, unsubscribed_at: null }, { onConflict: 'email' });
 
   if (error) {
     return Response.json({ error: 'Something went wrong. Try again.' }, { status: 500 });
@@ -25,7 +37,7 @@ export async function POST(request) {
 
   // Welcome email is best-effort — don't fail the signup if Resend isn't
   // configured yet or the send fails.
-  if (resend) {
+  if (resend && !alreadySubscribed) {
     try {
       await resend.emails.send({
         from: 'Apato <onboarding@resend.dev>',

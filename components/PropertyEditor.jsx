@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react';
 import { PROPERTY_COLOR } from '@/lib/chartColors';
 import RLButton from '@/components/RLButton';
+import { safeHttpUrl } from '@/lib/safeUrl';
 import { propertyLabel } from '@/lib/propertyLabel';
 
 // Every fact the user can confirm. `type` drives the inline editor; rows with a
@@ -539,9 +540,9 @@ export default function PropertyEditor({ property, index = 0, onSave, onDelete }
           <div className="mb-2" />
 
 
-          {property.source_url && (
+          {safeHttpUrl(property.source_url) && (
             <a
-              href={property.source_url}
+              href={safeHttpUrl(property.source_url)}
               target="_blank"
               rel="noopener noreferrer"
               className="mb-2 inline-block text-xs font-semibold text-signal hover:underline"

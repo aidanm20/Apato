@@ -1,0 +1,60 @@
+/* Story reveal preview (app/preview/story) */
+@keyframes st-pop {
+  0% { opacity: 0; transform: scale(0.4) rotate(-8deg); }
+  60% { opacity: 1; transform: scale(1.1) rotate(2deg); }
+  100% { opacity: 1; transform: scale(1) rotate(var(--rot, 0deg)); }
+}
+@keyframes st-stamp {
+  0% { opacity: 0; transform: scale(2.6) rotate(-16deg); }
+  70% { opacity: 1; transform: scale(0.94) rotate(var(--rot, 0deg)); }
+  100% { opacity: 1; transform: scale(1) rotate(var(--rot, 0deg)); }
+}
+@keyframes st-rise {
+  from { opacity: 0; transform: translateY(32px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes st-out {
+  to { opacity: 0.3; transform: scale(0.88) translateY(18px); }
+}
+@keyframes st-win {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.2); }
+  100% { transform: scale(1.1); }
+}
+@keyframes st-crown {
+  0% { opacity: 0; transform: translateY(-40px) rotate(-20deg) scale(0.5); }
+  70% { opacity: 1; transform: translateY(4px) rotate(-4deg) scale(1.1); }
+  100% { opacity: 1; transform: translateY(0) rotate(-6deg) scale(1); }
+}
+@keyframes st-confetti {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0deg) scale(1); }
+  8% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(0.6); }
+}
+@keyframes st-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes st-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.st-pop { animation: st-pop 650ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.st-stamp { animation: st-stamp 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.st-rise { animation: st-rise 600ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.st-out { animation: st-out 500ms ease-out both; }
+.st-win { animation: st-win 700ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.st-crown { animation: st-crown 700ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.st-confetti { animation: st-confetti 1400ms cubic-bezier(0.1, 0.7, 0.3, 1) both; }
+.st-grow { animation: st-grow 900ms cubic-bezier(0.22, 1, 0.36, 1) both; transform-origin: left; }
+.st-bob { animation: st-bob 2.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .st-pop, .st-stamp, .st-rise, .st-out, .st-win, .st-crown, .st-grow, .st-bob {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+  .st-out { opacity: 0.3 !important; }
+  .st-confetti { display: none; }
+}
+

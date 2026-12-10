@@ -11,6 +11,7 @@ import VibeFit from '@/components/results/VibeFit';
 import OpenQuestions from '@/components/results/OpenQuestions';
 import SharedFeedback from '@/components/results/SharedFeedback';
 import AIAgentPanel from '@/components/results/AIAgentPanel';
+import ResultsStory from '@/components/results/ResultsStory';
 import StepNav from '@/components/StepNav';
 import RaeSays from '@/components/RaeSays';
 import RLButton from '@/components/RLButton';
@@ -153,6 +154,22 @@ export default function ResultsPage() {
     setPlayReveal(false);
   }, [revealStorageKey]);
 
+  // The story plays once per result version, then lives behind "Watch story".
+  const [storyOpen, setStoryOpen] = useState(false);
+  const storyEligible = hasScores && (data?.properties?.length ?? 0) > 1 && !data?.needsScoringUpgrade && !upgradingScores && (insights?.ranking?.length ?? 0) > 1;
+  const storyKey = version ? `Apato:story-seen:${version}` : null;
+  const storyCheckedRef = useRef(null);
+  useEffect(() => {
+    if (!storyEligible || !storyKey || storyCheckedRef.current === storyKey) return;
+    storyCheckedRef.current = storyKey;
+    if (!localStorage.getItem(storyKey)) queueMicrotask(() => setStoryOpen(true));
+  }, [storyEligible, storyKey]);
+  const closeStory = useCallback(() => {
+    if (storyKey) localStorage.setItem(storyKey, 'seen');
+    setStoryOpen(false);
+    window.scrollTo({ top: 0 });
+  }, [storyKey]);
+
   async function handleGenerate() {
     setGenerating(true);
     setActionError('');
@@ -281,6 +298,9 @@ export default function ResultsPage() {
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <h1 className="font-display font-extrabold text-3xl">{isSingle ? 'Your evaluation' : <>Your <HandDrawnUnderline variant={2}>top matches</HandDrawnUnderline></>}</h1>
             <div className="flex items-center gap-2">
+              {storyEligible && (
+                <button type="button" onClick={() => setStoryOpen(true)} className="text-sm font-bold text-ink px-3 py-1.5 rounded-full border-2 border-ink bg-zest hover:translate-x-px hover:translate-y-px">&#9654; Watch story</button>
+              )}
               <Link href={`/compare/${id}/priorities`} className="text-sm font-semibold text-ink/60 px-2 py-1.5 hover:text-ink hover:underline">Edit priorities</Link>
               <details className="relative">
                 <summary className="list-none cursor-pointer w-9 h-9 rounded-full border-2 border-ink grid place-items-center font-extrabold [&::-webkit-details-marker]:hidden" aria-label="More comparison actions">•••</summary>
@@ -337,6 +357,20 @@ export default function ResultsPage() {
         <SharedFeedback feedback={data.sharedFeedback} properties={data.properties} questionsByPropertyId={data.questionsByPropertyId} />
         <AIAgentPanel comparisonId={id} />
       </div>
+      {storyOpen && storyEligible && (
+        <ResultsStory
+          comparisonId={id}
+          properties={data.properties}
+          profile={data.profile}
+          scoresByPropertyId={activeScores}
+          costSummaryByPropertyId={activeCostSummary}
+          costLineItemsByPropertyId={activeCosts}
+          commuteByPropertyId={activeCommute}
+          questionsByPropertyId={data.questionsByPropertyId}
+          insights={insights}
+          onClose={closeStory}
+        />
+      )}
     </main>
   );
 }
